@@ -72,7 +72,7 @@ export function Header() {
 
         <nav className="desktopNav" aria-label="주 메뉴">
           {isAdmin && <NavLink href="/admin/bookings">관리자</NavLink>}
-          <NavLink href="/map">교관 찾기</NavLink>
+          <NavLink href="/map">교관 찾기</NavLink><NavLink href="/indoor">실내 연습</NavLink>
           {loggedIn && <NavLink href="/bookings">내 예약</NavLink>}
           {loggedIn && <NavLink href="/logbook">Logbook</NavLink>}
           {role === 'instructor' && <NavLink href="/dashboard/instructor">교관센터</NavLink>}

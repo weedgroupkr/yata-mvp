@@ -79,7 +79,7 @@ export default function AdminBookingsPage() {
 
   return <main className="container section pageTop">
     <div className="pageHead"><div><span>YA TA ADMIN</span><h1>예약 운영 관리</h1><p>예약 상태와 양쪽 안내 여부를 확인합니다.</p></div><Link className="ghostBtn" href="/admin/instructors">교관 승인 관리</Link></div>
-    <nav className="dashboardShortcuts"><Link href="/admin/academies">제휴 학원 관리</Link></nav><section className="panel">
+    <nav className="dashboardShortcuts"><Link href="/admin/indoor">실내 예약 운영</Link><Link href="/admin/academies">제휴 학원 관리</Link></nav><section className="panel">
       <p>자동 이메일 알림은 제공하지 않습니다. 메일 초안을 열어 내용을 확인하고 직접 발송한 뒤 안내 기록을 남겨주세요. 발송·수신 여부가 자동으로 검증되지는 않습니다.</p>
       <p>상태가 변경되면 새 상태에 대한 안내가 필요합니다. 취소 기록은 환불 완료를 뜻하지 않습니다.</p>
       <div className="adminBookingFilters">

@@ -12,7 +12,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await page.clock.setFixedTime(testNow)
     page.on('pageerror', e => errors.push(e.message))
     page.on('dialog', d => d.accept())
-    const state = { role, academy: null, academyId: null, fail: '', calls: [], profile: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', role: role === 'instructor' ? 'instructor' : 'learner', display_name: '검증 사용자', phone: null, home_area: '서울 강남' }, instructor: { ...instructor, area: '서울 강남' }, hasInstructor: true, slots: [], signupLimit: true, recoveryLimit: true, mapFailure: false }
+    const state = { role, indoorPrograms: [], indoorBookings: [], academy: null, academyId: null, fail: '', calls: [], profile: { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', role: role === 'instructor' ? 'instructor' : 'learner', display_name: '검증 사용자', phone: null, home_area: '서울 강남' }, instructor: { ...instructor, area: '서울 강남' }, hasInstructor: true, slots: [], signupLimit: true, recoveryLimit: true, mapFailure: false }
     const user = { id: state.profile.id, email: `${role}@example.invalid`, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: testNow.toISOString() }
     const exp = Math.floor(Date.parse('2031-01-01T00:00:00Z') / 1000)
     const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: user.id, exp })).toString('base64url'), 'fixture'].join('.')
@@ -43,6 +43,14 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       else if (name === 'admin_save_academy') { state.academy = { ...payload.academy_data, id: payload.target_academy_id || '66666666-6666-4666-8666-666666666666' }; body = state.academy.id }
       else if (name === 'admin_assign_academy') { state.academyId = payload.target_academy_id; body = null }
       else if (name === 'admin_academy_monthly') body = state.academy ? [{ id: state.academy.id, name: state.academy.name, total: 0, requested: 0, confirmed: 0, completed: 0, cancelled: 0, completed_amount: 0 }] : []
+      else if (name === 'admin_indoor_programs') { if(state.role!=='admin'){status=403;body={message:'ADMIN_REQUIRED'}}else body=state.indoorPrograms }
+      else if (name === 'admin_save_indoor_program') { const p={...payload.program_data,id:payload.target_program_id||'77777777-7777-4777-8777-777777777777'};state.indoorPrograms=[p];body=p.id }
+      else if (name === 'indoor_catalog') body=state.indoorPrograms.filter(p=>p.active).map(p=>({...p,academy_name:state.academy.name,address:state.academy.address,public_phone:state.academy.public_phone,refund_policy:state.academy.refund_policy,review_count:0,rating:null}))
+      else if (name === 'request_indoor_booking') { const p=state.indoorPrograms[0];state.indoorBookings=[{id:'88888888-8888-4888-8888-888888888888',lesson_date:payload.p_date,start_time:payload.p_time,duration_minutes:p.duration_minutes,amount:p.price,program_title:p.title,academy_name:state.academy.name,address:state.academy.address,public_phone:state.academy.public_phone,refund_policy:state.academy.refund_policy,contact_phone:payload.p_phone,status:'requested',cancellation_requested:false,resolution_note:'',review_rating:null}];body=state.indoorBookings[0].id }
+      else if (name === 'my_indoor_bookings' || name === 'admin_indoor_bookings') body=state.indoorBookings
+      else if (name === 'cancel_indoor_booking') {const b=state.indoorBookings[0];if(b.status==='confirmed')b.cancellation_requested=true;else b.status='cancelled';body=null}
+      else if (name === 'admin_update_indoor_booking') {Object.assign(state.indoorBookings[0],{status:payload.p_status,resolution_note:payload.p_note,cancellation_requested:false});body=null}
+      else if (name === 'review_indoor_booking') {Object.assign(state.indoorBookings[0],{review_rating:payload.p_rating,review_comment:payload.p_comment});body=null}
       else if (name === 'is_admin') body = state.role === 'admin'
       else if (name === 'instructors') body = url.searchParams.has('id') || url.searchParams.has('user_id') ? (state.hasInstructor ? state.instructor : null) : [state.instructor]
       else if (name === 'instructor_service_regions') body = [{ instructor_id: instructor.id, region_name: '서울 강남' }]
@@ -68,7 +76,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
   }
   try {
     const { page: guest, state: guestState } = await session()
-    for (const path of ['/bookings', '/logbook', '/dashboard/instructor', '/admin/bookings', '/admin/instructors', '/admin/academies']) {
+    for (const path of ['/bookings', '/logbook', '/dashboard/instructor', '/admin/bookings', '/admin/instructors', '/admin/academies', '/admin/indoor', '/indoor/bookings']) {
       await guest.goto(origin + path)
       await guest.waitForURL('**/login*')
     }
@@ -288,6 +296,87 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.locator('.yataMapCard').waitFor()
     assert.equal(await guest.getByRole('button', { name: '지역 검색', exact: true }).isDisabled(), true)
     console.log('PASS homepage API failure, list region matching and map SDK failure fallback')
+    const {page:indoor,state:indoorState}=await session('admin')
+    await login(indoor)
+    await indoor.waitForURL('**/admin/bookings')
+    await indoor.goto(origin+'/admin/academies')
+    await indoor.getByLabel('서비스 유형',{exact:true}).selectOption('indoor')
+    await indoor.getByLabel('학원명',{exact:true}).fill('검증 실내 지점')
+    await indoor.getByLabel('학원 주소',{exact:true}).fill('경기 성남시 분당구 판교')
+    await indoor.getByLabel('고객용 전화번호',{exact:true}).fill('02-000-0000')
+    await indoor.getByLabel('사업자등록번호',{exact:true}).fill('000-00-00000')
+    await indoor.getByLabel('MOU 체결일',{exact:true}).fill('2026-01-01')
+    await indoor.getByLabel('고객에게 보여줄 취소·환불 안내',{exact:true}).fill('지점의 취소 조건을 확인해주세요.')
+    await indoor.getByLabel('사업자·지점 운영 자료 확인').check()
+    await indoor.getByLabel('해당 시설의 안전·보험 및 이용 조건 자료 확인').check()
+    await indoor.getByLabel('운영 상태',{exact:true}).selectOption('active')
+    await indoor.getByRole('button',{name:'학원 저장',exact:true}).click()
+    await indoor.getByText('제휴 학원을 저장했습니다.',{exact:true}).waitFor()
+    await indoor.goto(origin+'/admin/indoor')
+    await indoor.getByLabel('실내 제휴 지점').selectOption(indoorState.academy.id)
+    await indoor.getByLabel('프로그램명',{exact:true}).fill('주차 시뮬레이터 60분')
+    await indoor.getByLabel('프로그램 설명').fill('시뮬레이터로 연습합니다.')
+    await indoor.getByLabel('1회 최종 이용료 · 원').fill('30000')
+    await indoor.getByLabel('고객에게 공개').check()
+    await indoor.getByRole('button',{name:'프로그램 저장',exact:true}).click()
+    await indoor.getByRole('status').filter({hasText:'프로그램을 저장했습니다'}).waitFor()
+    await indoor.goto(origin+'/indoor')
+    await indoor.getByLabel('지역·지점·프로그램 검색').fill('부산')
+    await indoor.getByText('검색 조건에 맞는 프로그램이 없습니다.',{exact:true}).waitFor()
+    await indoor.getByLabel('지역·지점·프로그램 검색').fill('판교')
+    await indoor.getByRole('button',{name:'희망 일정 요청',exact:true}).click()
+    const request=indoor.getByRole('dialog')
+    await request.getByLabel('희망 날짜').fill('2030-06-16')
+    await request.getByLabel('희망 시간').fill('10:00')
+    await request.getByLabel('연락받을 전화번호').fill('010-0000-0000')
+    await request.getByRole('checkbox').check()
+    await request.getByRole('button',{name:'예약 요청 접수',exact:true}).click()
+    await indoor.waitForURL('**/indoor/bookings?created=1')
+    await indoor.getByText('지점 확인 중',{exact:true}).waitFor()
+    const payload=indoorState.calls.filter(c=>c.name==='request_indoor_booking').at(-1).payload
+    assert.equal(payload.p_expected_price,30000)
+    assert.equal(payload.p_expected_duration,60)
+    await indoor.goto(origin+'/admin/indoor')
+    await indoor.getByRole('button',{name:'실내 예약 조회',exact:true}).click()
+    await indoor.getByRole('button',{name:'일정 확인 후 확정',exact:true}).click()
+    let modal=indoor.getByRole('dialog')
+    await modal.getByRole('checkbox').check()
+    await modal.getByRole('button',{name:'상태 저장',exact:true}).click()
+    await indoor.getByRole('status').filter({hasText:'예약 상태를 저장했습니다'}).waitFor()
+    await indoor.goto(origin+'/indoor/bookings')
+    await indoor.getByRole('button',{name:'예약 취소 요청',exact:true}).click()
+    await indoor.getByRole('dialog').getByRole('button',{name:'취소 진행',exact:true}).click()
+    await indoor.getByText('예약 확정 · 취소 확인 중',{exact:true}).waitFor()
+    await indoor.goto(origin+'/admin/indoor')
+    await indoor.getByRole('button',{name:'실내 예약 조회',exact:true}).click()
+    await indoor.getByRole('button',{name:'예약 취소 처리',exact:true}).click()
+    modal=indoor.getByRole('dialog')
+    await modal.getByRole('textbox').fill('고객·지점과 취소를 협의했습니다.')
+    await modal.getByRole('checkbox').check()
+    await modal.getByRole('button',{name:'상태 저장',exact:true}).click()
+    await indoor.getByRole('status').filter({hasText:'예약 상태를 저장했습니다'}).waitFor()
+    assert.equal(indoorState.indoorBookings[0].status,'cancelled')
+    // Completed fixture exercises the review UI; real SQL tests enforce elapsed time.
+    indoorState.indoorBookings[0].status='completed'
+    await indoor.goto(origin+'/indoor/bookings')
+    await indoor.getByRole('button',{name:'후기 작성',exact:true}).click()
+    await indoor.getByRole('dialog').getByLabel('이용 후기',{exact:true}).fill('실내에서 주차 연습을 충분히 했습니다.')
+    await indoor.getByRole('dialog').getByRole('button',{name:'후기 저장',exact:true}).click()
+    await indoor.getByText('작성한 후기 · 5점',{exact:false}).waitFor()
+    assert.equal(await indoor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    await indoor.screenshot({path:'test-results/12-indoor-booking-mobile.png',fullPage:true})
+    indoorState.fail='indoor_catalog'
+    await indoor.goto(origin+'/indoor')
+    await indoor.getByRole('alert').filter({hasText:'프로그램을 불러오지 못했습니다'}).waitFor()
+    assert.equal(await indoor.getByText('제휴 프로그램 준비 중입니다',{exact:true}).count(),0)
+    indoorState.fail='';indoorState.indoorPrograms=[]
+    await indoor.getByRole('button',{name:'목록 새로고침',exact:true}).click()
+    await indoor.getByText('제휴 프로그램 준비 중입니다',{exact:true}).waitFor()
+    indoorState.role='learner'
+    await indoor.goto(origin+'/admin/indoor')
+    await indoor.getByRole('alert').filter({hasText:'관리자 권한'}).waitFor()
+    assert.equal(await indoor.getByRole('button',{name:'프로그램 저장',exact:true}).count(),0)
+    console.log('PASS indoor partner/program setup, request/confirm/cancel/review, empty/error recovery, mobile and admin authorization UI')
     assert.deepEqual(errors, [])
     assert.deepEqual(external, [])
   } catch (error) {
