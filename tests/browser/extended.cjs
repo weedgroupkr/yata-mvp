@@ -154,8 +154,18 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.goto(origin + '/admin/instructors')
     await guest.getByRole('alert').getByText('관리자 권한이 필요합니다.').waitFor()
     assert.equal(await guest.getByText('등록된 교관이 없습니다.', { exact: true }).count(), 0)
-    await guest.goto(origin + '/auth/callback?next=' + encodeURIComponent('/profile'))
-    await guest.waitForURL('**/profile')
+    // Cold navigation with an existing session must hydrate cleanly, even when
+    // the SDK emits INITIAL_SESSION before both navigation menus have mounted.
+    for (let round = 0; round < 3; round++) {
+      await guest.goto(origin + '/auth/callback?next=' + encodeURIComponent('/profile'))
+      await guest.waitForURL('**/profile')
+      await guest.getByRole('heading', { name: '수정한 사용자' }).waitFor()
+      await guest.goto(origin + '/reset-password')
+      await guest.getByLabel('새 비밀번호', { exact: true }).waitFor()
+      await guest.locator('header .logoutBtn').waitFor({ state: 'attached' })
+      assert.deepEqual(errors, [])
+    }
+    console.log('PASS three signed-in callback and password reset hydration cycles')
     console.log('PASS login retry, persistent profile edit with save failure, non-admin denial and callback return')
 
     await guest.goto(origin + '/reset-password')

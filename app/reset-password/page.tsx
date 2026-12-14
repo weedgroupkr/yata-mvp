@@ -18,33 +18,43 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     let mounted = true
+    let revision = 0
+    let task: ReturnType<typeof setTimeout> | undefined
     const fragment = new URLSearchParams(window.location.hash.slice(1))
     const query = new URLSearchParams(window.location.search)
     if (fragment.has('error') || query.has('error')) {
       setError('복구 링크가 만료되었거나 유효하지 않습니다. 메일을 다시 요청해주세요.')
       // Discard rejected links; never display or retain their token values.
-      window.history.replaceState(null, '', window.location.pathname)
+      window.history.replaceState(window.history.state, '', window.location.pathname)
     }
-    async function refreshAccount() {
+    async function refreshAccount(current: number) {
       try {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession()
         if (sessionError) throw sessionError
-        if (!session) { if (mounted) setAccountEmail(null); return }
+        if (!mounted || current !== revision) return
+        if (!session) { setAccountEmail(null); return }
         const { data: { user }, error: userError } = await supabase.auth.getUser()
         if (userError) throw userError
-        if (mounted) setAccountEmail(user?.email || null)
+        if (mounted && current === revision) setAccountEmail(user?.email || null)
       } catch {
-        if (mounted) {
+        if (mounted && current === revision) {
           setAccountEmail(null)
           setError('인증 상태를 확인하지 못했습니다. 연결을 확인하거나 복구 메일을 다시 요청해주세요.')
         }
-      } finally { if (mounted) setLoading(false) }
+      } finally { if (mounted && current === revision) setLoading(false) }
     }
-    const { data: listener } = supabase.auth.onAuthStateChange(() => {
-      setTimeout(() => { if (mounted) void refreshAccount() }, 0)
+    // INITIAL_SESSION handles the first load too. Do not launch two competing reads.
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (!mounted) return
+      const current = ++revision
+      clearTimeout(task)
+      if (event === 'SIGNED_OUT') {
+        setAccountEmail(null); setPassword(''); setConfirmation(''); setLoading(false)
+        return
+      }
+      task = setTimeout(() => { if (mounted) void refreshAccount(current) }, 0)
     })
-    void refreshAccount()
-    return () => { mounted = false; listener.subscription.unsubscribe() }
+    return () => { mounted = false; clearTimeout(task); listener.subscription.unsubscribe() }
   }, [])
 
   useEffect(() => {
