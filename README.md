@@ -19,6 +19,8 @@
 
 ## 개발과 점검
 
+CI는 Node.js 22와 `npm ci`를 사용합니다. Next.js 16과 React 19로 빌드하며 기존 앱과 동일한 Webpack 경로를 개발 및 배포에 사용합니다.
+
 1. 기존 스키마가 갖춰진 테스트 프로젝트를 준비하고 [데이터베이스 안내](supabase/README.md)를 확인합니다. 저장소의 마이그레이션만으로 빈 DB를 복원할 수 없습니다. `MVP_SETUP.sql`은 실행이 차단된 과거 참고 자료입니다.
 2. `.env.example`을 `.env.local`로 복사하고 Supabase 프로젝트 URL, 공개 클라이언트 키, 카카오 지도 JavaScript 키를 넣습니다. 서버 전용 키를 브라우저 환경변수에 넣지 마세요.
 3. `npm ci` 후 `npm run dev`로 개발 서버를 시작합니다. 타입 검사와 단위 테스트 및 빌드는 `npm run check`로 실행합니다.
