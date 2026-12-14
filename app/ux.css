@@ -36,3 +36,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .yataMapPrice span { font-size: 12px; }
 .bookingSummary .bookingField input, .bookingSummary .bookingField select { font-size: 16px; }
 .providerDetails summary { cursor: pointer; min-height: 44px; padding: 12px 0; font-weight: 700; }
+
+.scheduleNotice { padding: 16px; margin: 12px 0; background: #fff8f1; color: #412a1e; border: 1px solid #f1d6bf; border-radius: 14px; overflow-wrap: anywhere; }
+.scheduleNotice strong { display: block; font-size: 15px; line-height: 1.5; }
+.scheduleNotice p { margin: 6px 0 0; font-size: 14px; color: #604537; line-height: 1.65; }
+.scheduleNotice > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.scheduleNotice .ghostBtn { font-size: 14px; padding: 10px 14px; background: white; }
+.instructorReadiness { margin-bottom: 22px; }
+#instructor-availability { scroll-margin-top: 96px; }
+.scheduleCount { margin: 10px 0; padding: 10px 14px; border-radius: 10px; color: #564434; background: #f7f5f0; font-size: 14px; }

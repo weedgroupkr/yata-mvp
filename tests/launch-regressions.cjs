@@ -11,7 +11,7 @@ function load(path, extra = {}) {
   return module.exports
 }
 const { safeNext, authNext } = load('lib/navigation.ts')
-const { isFutureSlot, koreaToday, hasLessonEnded, bookableSlots, initialSelection, canRequest } = load('lib/booking-time.ts')
+const { isFutureSlot, koreaToday, hasLessonEnded, bookableSlots, initialSelection, canRequest, missingRequirements } = load('lib/booking-time.ts')
 const { matchesServiceRegion } = load('lib/regions.ts')
 test('booking return paths survive login without opening another origin', () => {
   assert.equal(safeNext('/book?instructor=abc&pickup=%EC%84%9C%EC%9A%B8'), '/book?instructor=abc&pickup=%EC%84%9C%EC%9A%B8')
@@ -148,4 +148,13 @@ test('location handoff is scoped, expires and clears after booking or logout', (
   clearLocations()
   assert.equal(readLocation('teacher-a', next), null)
   assert.equal(storage.size, 0)
+})
+
+test('instructor guidance names each eligibility check without changing the public gate', () => {
+  const data = { insurance_verified: false, dual_brake: false, licenses: [], base_price_2h: null }
+  assert.deepEqual(Array.from(missingRequirements(data)), ['보험 확인', '보조브레이크 등록', '교육 가능 종별 등록', '기본 2시간 가격 설정'])
+  assert.equal(canRequest(data), false)
+  const ready = { insurance_verified: true, dual_brake: true, licenses: ['2종 보통'], base_price_2h: 90000 }
+  assert.equal(missingRequirements(ready).length, 0)
+  assert.equal(canRequest(ready), true)
 })
