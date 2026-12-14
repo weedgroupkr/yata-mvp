@@ -446,7 +446,23 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await admin.goto(origin + '/auth/callback')
     await admin.waitForURL('**/admin/bookings')
     console.log('PASS admin load failure/recovery, approval states, preserving active status and admin callback')
+    adminState.notInstalled=true
     await admin.goto(origin + '/admin/academies')
+    const center = admin.getByRole('region',{name:'학원 센터 연결 확인'})
+    await center.getByText('YATA 운영 프로젝트를 확인할 수 없어 적용 안내를 숨겼습니다.').waitFor()
+    assert.equal(await center.locator('a').count(),0)
+    adminState.notInstalled=false
+    adminState.fail='dispatch_schools'
+    await center.getByRole('button',{name:'연결 다시 확인'}).click()
+    await center.getByText('연결 상태를 확인하지 못했습니다.',{exact:false}).waitFor()
+    assert.equal(await center.locator('a').count(),0)
+    adminState.fail=''
+    await center.getByRole('button',{name:'연결 다시 확인'}).click()
+    await center.getByText('학원 목록 연결 정상',{exact:false}).waitFor()
+    assert.equal(await center.getByRole('link',{name:/예약표 열기/}).getAttribute('href'),'/academy')
+    assert.equal(await center.locator('a[href*="supabase.com"]').count(),0)
+    assert.equal(adminState.calls.filter(x=>x.name?.startsWith('dispatch_') && x.name!=='dispatch_schools').length,0)
+    console.log('PASS admin readiness recovers without writes and blocks setup on the wrong project')
     await admin.getByLabel('학원명', { exact: true }).fill('테스트 제휴 학원')
     await admin.getByLabel('학원 주소', { exact: true }).fill('서울 강남구')
     await admin.getByLabel('고객용 전화번호', { exact: true }).fill('02-000-0000')
@@ -495,6 +511,8 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.goto(origin + '/admin/academies')
     await guest.getByRole('alert').getByText('관리자 권한 또는 학원 목록을 확인하지 못했습니다.', { exact: false }).waitFor()
     assert.equal(await guest.getByRole('button', { name: '학원 저장', exact: true }).count(), 0)
+    assert.equal(await guest.getByRole('heading',{name:'학원 센터 연결 확인'}).count(),0)
+    assert.equal(await guest.locator('a[href*="supabase.com/dashboard/"]').count(),0)
     console.log('PASS partner onboarding, instructor assignment, monthly report, reload, provider display, paused/error booking block and admin denial')
 
 
