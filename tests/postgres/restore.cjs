@@ -20,12 +20,12 @@ const signatures = String.raw`
 function verifyRecovery({ sourceSql, restoredSql, run, dumpArgs, restoreArgs, archive }) {
   sourceSql("begin; set local yata.fixture = 'isolated';\n" + readSql('recovery-seed.sql') + '\ncommit;')
   const expected = sourceSql(signatures)
-  for (const table of ['public.lesson_logs', 'public.skill_progress']) {
+  for (const table of ['public.lesson_logs', 'public.skill_progress', 'yata_private.academy_members', 'yata_private.academy_vehicles', 'yata_private.academy_dispatch']) {
     assert.ok(expected.split('\n').some(line => line.startsWith(table + '|1|')), 'Missing synthetic row in ' + table)
   }
 
-  // The concurrency winner and the completed recovery lesson each own a snapshot.
-  assert.ok(expected.split('\n').some(line => line.startsWith('yata_private.booking_academies|2|')))
+  // Two dispatch candidates and one completed lesson own snapshots.
+  assert.ok(expected.split('\n').some(line => line.startsWith('yata_private.booking_academies|3|')))
   run('pg_dump', [...dumpArgs, '--format=custom', '--file', archive])
   const restore = () => run('pg_restore', [...restoreArgs, '--single-transaction', '--exit-on-error', archive])
   // Database archives include object grants, but cluster roles must already exist.

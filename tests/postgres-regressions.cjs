@@ -60,12 +60,23 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
     assert.equal(sql("select current_setting('data_directory')"), cluster)
     assert.equal(sql("select current_setting('listen_addresses')"), '')
     assert.equal(sql("select current_setting('plpgsql.check_asserts')"), 'on')
-    t.diagnostic(sql('show server_version') + ' · private socket · 6 migrations')
+    t.diagnostic(sql('show server_version') + ' · private socket · 6 migrations + academy dispatch')
     sql(["set yata.fixture = 'isolated';", 'begin;', source('tests/postgres/fixture.sql'),
       ...migrations.map(name => source('supabase/migrations/' + name)),
-      source('tests/postgres/after-migrations.sql'), 'commit;'].join('\n'))
+      'commit;'].join('\n'))
+    const release = source('supabase/releases/academy_dispatch.sql')
+    await t.test('failed dispatch installation leaves no tables, trigger or functions', () => {
+      const interrupted = release.replace("notify pgrst, 'reload schema';", 'select 1/0;')
+      assert.notEqual(interrupted,release)
+      assert.throws(() => sql(interrupted),/division by zero/)
+      assert.equal(sql("select to_regclass('yata_private.academy_members') is null and to_regclass('yata_private.academy_vehicles') is null and to_regclass('yata_private.academy_dispatch') is null"),'t')
+      assert.equal(sql("select to_regprocedure('public.dispatch_week(uuid,date)') is null"),'t')
+      assert.equal(sql("select count(*) from pg_trigger where tgname='booking_dispatch_guard'"),'0')
+    })
+    sql(release)
+    sql("set yata.fixture = 'isolated';\n" + source('tests/postgres/after-migrations.sql'))
 
-    for (const file of ['database-booking-completion.sql', 'database-academy-operations.sql', 'database-verified-lessons.sql']) {
+    for (const file of ['database-booking-completion.sql', 'database-academy-operations.sql', 'database-verified-lessons.sql', 'database-academy-dispatch.sql']) {
       await t.test(file, () => {
         const batch = source('tests/' + file)
         assert.match(batch, /^\s*BEGIN;/i)
@@ -201,6 +212,65 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
         assert.equal(sql("select count(*) from yata_private.booking_events where event_type='created'"), '1')
       } finally {
         for (const session of [a, b]) if (session && session.p.exitCode === null) session.p.kill()
+      }
+    })
+    await t.test('two receptionists cannot reserve the same vehicle at once', async () => {
+      // Reuse the winning appointment above and add an overlapping second instructor.
+      const coach = '20000000-0000-4000-8000-000000000001'
+      const clerk = '20000000-0000-4000-8000-000000000002'
+      const admin = '20000000-0000-4000-8000-000000000003'
+      const school = sql("select id from yata_private.partner_academies where name='Concurrency fixture'")
+      const first = sql("select id from public.bookings where status='requested'")
+      sql(`insert into auth.users(id,email_confirmed_at) values ('${coach}',now()),('${clerk}',now()),('${admin}',now());
+        insert into public.admin_users(user_id) values ('${admin}');
+        update public.instructors set vehicle='Fixture car' where id=(select instructor_id from public.bookings where id='${first}');
+        insert into public.instructors(user_id,name,area,active,insurance_verified,dual_brake,licenses,specialties,base_price_2h,vehicle)
+          values ('${coach}','Coach 2','QA',true,true,true,array['2종'],array['주차'],90000,'Fixture car');
+        insert into yata_private.instructor_academies(instructor_id,academy_id)
+          select id,'${school}' from public.instructors where user_id='${coach}';
+        insert into public.bookings(learner_id,instructor_id,lesson_type,lesson_date,start_time,duration_minutes,pickup_text,amount,status)
+          select '${clerk}',i.id,'주차',b.lesson_date,'10:30',120,'QA',90000,'requested'
+          from public.instructors i cross join public.bookings b where i.user_id='${coach}' and b.id='${first}';
+        set request.jwt.claim.sub='${admin}';
+        select public.dispatch_member('${school}','${clerk}','dispatcher',null);
+        select public.dispatch_vehicle('${school}',null,'01','Fixture car',20,true,null);`)
+      const second = sql(`select id from public.bookings where id<>'${first}'`)
+      const car = sql(`select id from yata_private.academy_vehicles where academy_id='${school}'`)
+      function assign(actor, booking, label) {
+        const p = spawn(join(bin,'psql'), connection, { cwd: tmp, env: { ...env, PGAPPNAME: label } })
+        let stderr = ''
+        p.stderr.on('data', data => { stderr += data })
+        p.stdout.resume()
+        const ended = new Promise((resolve, reject) => {
+          p.once('error', reject)
+          p.once('close', status => resolve({ status, stderr }))
+        })
+        p.stdin.write(`begin; set local role authenticated; set local request.jwt.claim.sub='${actor}';
+          select public.dispatch_assign('${school}','${booking}',${car},null,'requested');\n`)
+        return { p, ended }
+      }
+      async function waitFor(label, predicate) {
+        for (let i=0;i<120;i++) {
+          if (sql(`select exists(select 1 from pg_stat_activity where application_name='${label}' and ${predicate})`)==='t') return
+          await sleep(25)
+        }
+        throw new Error('Could not observe the expected concurrent session ' + label)
+      }
+      const a=assign(admin, first, 'dispatch_a')
+      let b
+      try {
+        await waitFor('dispatch_a', "state='idle in transaction' and query like '%dispatch_assign%'")
+        b=assign(clerk, second, 'dispatch_b')
+        await waitFor('dispatch_b', "wait_event_type='Lock'")
+        a.p.stdin.end('commit;\n')
+        b.p.stdin.end('commit;\n')
+        const [winner,loser]=await Promise.all([a.ended,b.ended])
+        assert.equal(winner.status,0,winner.stderr)
+        assert.notEqual(loser.status,0)
+        assert.match(loser.stderr,/VEHICLE_CONFLICT/)
+        assert.equal(sql('select booking_id from yata_private.academy_dispatch'), first)
+      } finally {
+        for(const s of [a,b]) if(s && s.p.exitCode===null) s.p.kill()
       }
     })
     await t.test('backup restores booking and lesson records, access rules and history in a fresh cluster', drill => {
