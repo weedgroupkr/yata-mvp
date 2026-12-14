@@ -23,6 +23,7 @@ const slots = [
 let browser, server, booking = null, log = null, history = [], contact = {}, eventId = 0
 let serviceRegions = [{ instructor_id: teacherId, region_name: '서울 강남' }]
 let failMap = false, failBookings = false, staleContact = false, savePayload, bookingPayload, slotPayload, failSlotSave = false, failTransition = false, failLearnerCancel = false
+let adminProviderReads = 0
 const pageErrors = [], externalRequests = [], pages = []
 // Realistic Kakao responses, deliberately different from the saved short name.
 // No live map API calls or keys are used by this browser contract suite.
@@ -83,6 +84,7 @@ async function newSession(role) {
     const req = route.request(), url = new URL(req.url()), path = url.pathname
     let body = null, status = 200
     const rpc = path.split('/rpc/')[1]
+    if (role === 'admin' && rpc === 'get_booking_academy') adminProviderReads++
     if (path.endsWith('/auth/v1/token')) body = { access_token: token, refresh_token: `fixture-${role}`, token_type: 'bearer', expires_in: exp - Math.floor(testNow.getTime()/1000), expires_at: exp, user }
     else if (path.endsWith('/auth/v1/user')) body = user
     else if (rpc === 'get_booking_academy') body = academyMode === 'ordinary' ? null : { name: '테스트 수업 제공 학원', address: '서울 강남구', public_phone: '02-000-0000', refund_policy: '테스트 환불 안내', booking_allowed: true, snapshot: !!req.postDataJSON().p_booking_id }
@@ -196,10 +198,17 @@ async function screenshot(page, name) {
   await learner.goto(origin)
   await learner.getByLabel('연수 지역', { exact: true }).fill('강남역')
   await learner.getByRole('button', { name: '교관 찾기', exact: true }).click()
-  await learner.waitForURL('**/map?q=*')
+  await learner.waitForURL('**/map?draft=*')
+  assert.ok(!decodeURIComponent(learner.url()).includes('강남역'))
   await learner.locator('.yataMapSelected').getByText('서울 강남구 강남대로 396', { exact: true }).waitFor()
   const regionLink = learner.locator('.yataMapCard').filter({ hasText: '테스트 교관' })
-  assert.equal(new URL(await regionLink.getAttribute('href'), origin).searchParams.get('pickup'), '서울 강남구 강남대로 396')
+  assert.equal(new URL(await regionLink.getAttribute('href'), origin).searchParams.has('pickup'), false)
+  await regionLink.click()
+  await learner.getByText('선택한 연수 지역', { exact: true }).waitFor()
+  assert.ok((await learner.locator('main, .detailGrid').first().innerText()).includes('서울 강남구 강남대로 396'))
+  assert.ok(!decodeURIComponent(learner.url()).includes('강남대로'))
+  await learner.getByRole('link', { name: '검색 결과로' }).click()
+  await learner.locator('.yataMapSelected').getByText('서울 강남구 강남대로 396', { exact: true }).waitFor()
   await learner.getByLabel('연수 목적').selectOption('야간운전')
   await learner.getByText('조건에 맞는 등록 교관이 없습니다.', { exact: false }).waitFor()
   await learner.getByLabel('연수 목적').selectOption('주차')
@@ -229,7 +238,10 @@ async function screenshot(page, name) {
   await learner.getByPlaceholder('예: 서울 강남구 역삼동').fill('서울 강남구 역삼동')
   await learner.getByRole('button', { name: '예약 요청하기' }).click()
   await learner.waitForURL('**/login?next=*')
-  assert.match(new URL(learner.url()).searchParams.get('next'), /time=12%3A00/)
+  const continuation = new URL(learner.url()).searchParams.get('next')
+  assert.match(continuation, /time=12%3A00/)
+  assert.match(continuation, /draft=[0-9a-f]{32}/)
+  assert.doesNotMatch(decodeURIComponent(continuation), /pickup|역삼동/)
   await fillLogin(learner, 'learner')
   await learner.waitForURL('**/book?*')
   await learner.getByRole('button', { name: '예약 요청하기' }).waitFor()
@@ -237,6 +249,8 @@ async function screenshot(page, name) {
   await learner.getByRole('button', { name: '예약 요청하기' }).click()
   await learner.waitForURL('**/bookings?created=1')
   await learner.locator('.bookingRow .status').getByText('예약 요청', { exact: true }).waitFor()
+  assert.equal(await learner.evaluate(() => sessionStorage.getItem('yata:locations:v1')), null)
+  assert.equal(bookingPayload.p_start_time, '12:00')
   assert.equal(bookingPayload.p_duration_minutes, 120)
   assert.equal(bookingPayload.p_pickup_text, '서울 강남구 역삼동')
   await learner.getByRole('button', { name: '변경 이력 보기' }).click()
@@ -348,6 +362,7 @@ async function screenshot(page, name) {
   await learner.getByText('최신 예약 상태를 확인하지 못했습니다.', { exact: false }).waitFor({ state: 'hidden' })
   console.log('PASS refresh failure preserves booking and focus refresh recovers')
   await teacher.clock.setFixedTime(new Date('2030-06-16T05:00:01Z')) // after 14:00 Seoul
+  await teacher.evaluate(() => window.dispatchEvent(new Event('focus')))
   await teacher.getByRole('button', { name: '수업 완료', exact: true }).click()
   await teacher.waitForURL('**/dashboard/instructor/logbook/*')
   await teacher.getByLabel('교관 코멘트', { exact: true }).fill('주차와 차선 변경을 차근차근 연습했습니다.')
@@ -378,6 +393,11 @@ async function screenshot(page, name) {
   await login(admin, 'admin', '/admin/bookings')
   await admin.getByRole('heading', { name: '예약 운영 관리' }).waitFor()
   await admin.getByText('learner@example.invalid', { exact: true }).waitFor()
+  assert.equal(adminProviderReads, 0)
+  await admin.getByText('예약 당시 수업 제공 학원 확인', { exact: true }).first().click()
+  await admin.getByRole('region', { name: '수업 제공 학원' }).getByText(academyMode === 'ordinary' ? '연결된 제휴 학원 정보가 없습니다.' : '테스트 수업 제공 학원', { exact: false }).waitFor()
+  assert.equal(adminProviderReads, 1)
+  console.log('PASS admin provider lookup deferred until expanded')
   const mailto = await admin.getByRole('link', { name: '메일 초안 열기' }).first().getAttribute('href')
   assert.ok(mailto.startsWith('mailto:learner%40example.invalid?'))
   assert.ok(decodeURIComponent(mailto).includes(booking.id))
@@ -442,7 +462,10 @@ async function screenshot(page, name) {
   assert.equal(await learner.getByText('조건에 맞는 등록 교관이 없습니다.', { exact: false }).count(), 0)
   assert.deepEqual(pageErrors, [])
   assert.deepEqual(externalRequests, [])
-  console.log('PASS failed search recovery message; no uncaught errors or live external requests')
+  failMap = false
+  await learner.getByRole('button', { name: '다시 불러오기' }).click()
+  await learner.locator('.yataMapCard').first().waitFor()
+  console.log('PASS failed search retry, no uncaught errors or live external requests')
 })().catch(async error => {
   console.error(error)
   for (let i = 0; i < pages.length; i++) {

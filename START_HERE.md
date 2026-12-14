@@ -1,5 +1,3 @@
-> **2026-09-22 출시 점검:** 아래의 예전 DB 설치 안내보다 `supabase/README.md`가 우선합니다. `MVP_SETUP.sql`은 운영 DB에 실행하지 마세요.
-
 # YA TA MVP — START HERE
 
 이 ZIP은 소비자(학습자), 공급자(교관), 운영자(관리자)가 실제 데이터를 기반으로 예약과 수업 기록을 관리하는 운영형 MVP입니다.
@@ -10,17 +8,18 @@ npm ci
 ```
 
 ## 2. Supabase 연결
-`.env.example`을 복사해 `.env.local`을 만들고 아래 두 값을 입력합니다.
+`.env.example`을 복사해 `.env.local`을 만들고 아래 세 값을 입력합니다.
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_PUBLIC_KEY
+NEXT_PUBLIC_KAKAO_JS_KEY=YOUR_JAVASCRIPT_KEY
 ```
 
 실제 secret/service-role 키는 브라우저 프로젝트에 넣지 마세요. anon key만 사용합니다.
 
 ## 3. DB 준비
-Supabase SQL Editor에서 `supabase/MVP_SETUP.sql`을 1회 실행합니다.
+[현재 DB 안내](supabase/README.md)를 확인하고 별도 테스트 환경을 연결합니다. 현재 저장소에는 빈 프로젝트 설치에 필요한 초기 스키마가 모두 포함돼 있지 않습니다.
 
 ## 4. 실행
 ```bash
@@ -45,7 +44,7 @@ npm run dev
 6. `/dashboard/instructor/profile`에서 교관 프로필 수정
 
 ### 관리자
-1. README의 SQL로 최초 관리자 계정 지정
+1. 기존 관리자 등록 및 권한 확인
 2. `/dashboard/admin`에서 교관 자격·차량·보험 정보 확인
 3. 승인 또는 사유를 입력해 반려
 4. 실제 가입자·교관·예약·예약 거래액 확인
@@ -53,7 +52,7 @@ npm run dev
 ## MVP 범위
 포함: Auth, 안전한 역할 분리, 교관 등록·승인·수정·검색·상세, 중복방지 예약, 취소, 예약 상태, Logbook, 후기·평점, 관리자 통계, 모바일 반응형 기본 구조
 
-보류: 실제 결제/정산, 지도 API, 사진 업로드, 소셜 로그인, 문자·푸시 알림, 외부 본인·면허·보험 인증 API
+보류: 실제 결제/정산, 사진 업로드, 소셜 로그인, 문자·푸시 알림, 외부 본인·면허·보험 인증 API
 
 ## 배포 전 주의
 - `.env.local`은 Git/ZIP에 포함하지 않습니다.

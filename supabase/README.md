@@ -28,7 +28,7 @@ Intentional security-definer RPCs remain callable by authenticated users and mus
 
 ## Scheduled lesson completion (2026-09-27)
 
-`migrations/20260927001019_prevent_early_booking_completion.sql` updates the existing instructor transition RPC. A confirmed booking can only become completed at or after its scheduled end (`lesson_date + start_time + duration_minutes`, Asia/Seoul). Before then it stays confirmed, so the existing instructor and learner overlap checks keep blocking conflicting bookings. Ownership, row locking, valid transitions, cancellation and duplicate-click handling remain enforced. No booking rows are changed by the migration.
+`migrations/20260927001121_prevent_early_booking_completion.sql` updates the existing instructor transition RPC. A confirmed booking can only become completed at or after its scheduled end (`lesson_date + start_time + duration_minutes`, Asia/Seoul). Before then it stays confirmed, so the existing instructor and learner overlap checks keep blocking conflicting bookings. Ownership, row locking, valid transitions, cancellation and duplicate-click handling remain enforced. No booking rows are changed by the migration.
 
 `tests/database-booking-completion.sql` must also run as one complete BEGIN/ROLLBACK batch. It checks missing authentication, ownership, future and in-progress completion rejection, both overlap checks after rejection, post-end completion, duplicate clicks, prohibited backwards transitions, cancellation and rebooking. It uses a non-Korean session timezone to check the explicit Seoul conversion. All users and bookings are synthetic and rolled back.
 

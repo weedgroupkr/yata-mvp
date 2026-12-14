@@ -1,24 +1,28 @@
-> **2026-09-22 출시 점검:** 아래의 예전 DB 설치 안내보다 `supabase/README.md`가 우선합니다. `MVP_SETUP.sql`은 운영 DB에 실행하지 마세요.
+# YA TA 배포 점검
 
-# 테스트 배포 체크리스트
+## 브라우저 계약 검사
 
-## 권장: Vercel + Supabase
-1. 이 폴더를 GitHub private repository에 업로드합니다. `.env.local`은 절대 커밋하지 않습니다.
-2. Vercel에서 repository를 Import합니다.
-3. Vercel Project Settings → Environment Variables에 아래 두 값을 등록합니다.
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-4. Supabase SQL Editor에서 `supabase/MVP_SETUP.sql`을 실행합니다.
-5. Supabase Authentication 설정에서 테스트 배포 도메인을 Site URL / Redirect URL에 등록합니다.
-6. Vercel Deploy 후 소비자 계정과 교관 계정을 서로 다른 이메일로 하나씩 만들어 전체 시나리오를 테스트합니다.
+테스트 전용 작업 디렉터리에서 실행합니다. 실제 회원·예약·결제에 접근하지 않습니다. 외부 API는 가상 응답으로 대체합니다. 테스트 환경변수는 빌드 전에 지정합니다.
 
-## 출시 전 필수 테스트
-- 소비자 A가 소비자 B의 예약/Logbook을 볼 수 없는지
-- 교관 A가 교관 B의 예약을 볼/수정할 수 없는지
-- 로그아웃 상태에서 보호 데이터가 노출되지 않는지
-- 모바일 화면(360~430px)에서 예약/대시보드 사용이 가능한지
-- 예약 중복, 취소/환불, 실제 결제는 아직 MVP 범위 밖임을 테스터에게 명확히 표시
+```sh
+export NEXT_PUBLIC_SUPABASE_URL=https://example.supabase.co
+export NEXT_PUBLIC_SUPABASE_ANON_KEY=preview-build-placeholder
+export NEXT_PUBLIC_KAKAO_JS_KEY=browser-test-placeholder
+export YATA_TEST_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL"
+npm ci
+npm run check
+npx playwright install --with-deps chromium
+npm run test:browser
+YATA_TEST_ACADEMY_MODE=ordinary npm run test:browser
+```
 
-## 공개 베타 전 보류 권장
-실제 결제/정산, 사진/문서 업로드, 지도, 소셜 로그인, 자동 알림은 핵심 흐름 검증 후 추가합니다.
+기본 실행은 학원 연계, 두 번째 실행은 학원 미연계 교관입니다. 테스트용 빌드 결과는 운영에 배포하지 않습니다.
 
+## 실제 연결 확인
+
+- 기존 Supabase 프로젝트와 앱 스키마를 [DB 안내](supabase/README.md)에서 먼저 대조합니다. 과거 설치 파일은 실행하지 않습니다.
+- Preview와 Production에 지정된 Supabase URL, 공개 키, 지도 JavaScript 키의 적용 범위를 각각 확인합니다. 비밀키와 서비스 역할 키는 클라이언트에 넣지 않습니다.
+- 실제 공개 키와 URL을 환경변수로 제공하는 별도의 셸에서 `npm run check:catalog`를 실행합니다. HTTP HEAD 요청으로 교관·지역·시간 목록의 접근만 확인합니다. 응답 행 수와 회원별 권한, 쓰기 기능은 별도로 검증합니다.
+- 미리보기와 운영 도메인의 지도 허용 설정 및 인증 복귀 주소를 구분합니다. 미리보기에서는 로그인 전 검색과 시작 장소 복원, 시간 마감, 권한별 화면을 점검합니다.
+- 브라우저 시나리오와 실제 DB 검사를 구분합니다. `tests/database-*.sql`은 스키마가 일치하는 격리 환경에서 합성 데이터로 파일별 BEGIN부터 ROLLBACK까지 한 번에 실행합니다.
+- 배포 전 대상 Git 커밋과 검사 결과, 이전 운영 배포 ID를 대조합니다. 배포 후 운영 도메인의 홈·지도·교관·로그인과 공개 데이터 접근을 재확인합니다.

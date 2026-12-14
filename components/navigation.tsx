@@ -2,9 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { BookOpen, Gauge, Home, Search, UserRound } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
+import { clearLocations } from '@/lib/location-draft'
 import { supabase } from '@/lib/supabase'
 
 function NavLink(props: ComponentProps<typeof Link>) {
@@ -16,41 +17,74 @@ function NavLink(props: ComponentProps<typeof Link>) {
 
 type Role = 'learner' | 'instructor' | 'admin' | null
 
-function useAccount() {
+const Account = createContext<{ role: Role; loggedIn: boolean; isAdmin: boolean }>({
+  role: null, loggedIn: false, isAdmin: false,
+})
+
+// One auth subscription for both menus. Pages still check their own permissions.
+export function AccountProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<Role>(null)
   const [loggedIn, setLoggedIn] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   useEffect(() => {
     let mounted = true
     let generation = 0
-    async function syncUser() {
-      const request = ++generation
+    let task: ReturnType<typeof setTimeout> | undefined
+    function reset() { setLoggedIn(false); setRole(null); setIsAdmin(false) }
+    async function syncUser(userId: string, request: number) {
+      if (!mounted || request !== generation) return
       try {
-        const { data: { user } } = await supabase.auth.getUser()
-        if (!mounted || request !== generation) return
-        if (!user) { setLoggedIn(false); setRole(null); setIsAdmin(false); return }
         const [{ data }, { data: admin }] = await Promise.all([
-          supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+          supabase.from('profiles').select('role').eq('id', userId).maybeSingle(),
           supabase.rpc('is_admin'),
         ])
         if (mounted && request === generation) {
-          setLoggedIn(true); setRole((data?.role as Role) ?? 'learner'); setIsAdmin(admin === true)
+          setRole((data?.role as Role) ?? null)
+          setIsAdmin(admin === true)
         }
       } catch {
-        if (mounted && request === generation) { setLoggedIn(false); setRole(null); setIsAdmin(false) }
+        if (mounted && request === generation) { setRole(null); setIsAdmin(false) }
       }
     }
-    void syncUser()
-    const { data: listener } = supabase.auth.onAuthStateChange(() => {
-      setTimeout(() => { if (mounted) void syncUser() }, 0)
+    let currentId: string | undefined
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return
+      const userId = session?.user.id
+      if (event === 'SIGNED_OUT') clearLocations()
+      if (userId === currentId && event === 'TOKEN_REFRESHED') return
+      const request = ++generation
+      clearTimeout(task)
+      if (currentId && currentId !== userId) {
+        clearLocations()
+        // Remount private pages even if the account was changed in another tab.
+        reset()
+        if (window.location.pathname !== '/reset-password') {
+          window.location.replace('/')
+          return
+        }
+      }
+      currentId = userId
+      if (!userId) { reset(); return }
+      setLoggedIn(true)
+      // Keep network operations outside the auth callback.
+      task = setTimeout(() => void syncUser(userId, request), 0)
     })
-    return () => { mounted = false; listener.subscription.unsubscribe() }
+    const onRoleChange = () => {
+      if (currentId) void syncUser(currentId, ++generation)
+    }
+    window.addEventListener('yata:rolechange', onRoleChange)
+    return () => {
+      mounted = false
+      window.removeEventListener('yata:rolechange', onRoleChange)
+      clearTimeout(task)
+      listener.subscription.unsubscribe()
+    }
   }, [])
-  return { role, loggedIn, isAdmin }
+  return <Account.Provider value={{ role, loggedIn, isAdmin }}>{children}</Account.Provider>
 }
 
 export function Header() {
-  const { role, loggedIn, isAdmin } = useAccount()
+  const { role, loggedIn, isAdmin } = useContext(Account)
   const [logoutError, setLogoutError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
 
@@ -101,7 +135,7 @@ export function Header() {
 }
 
 export function BottomNav() {
-  const { role, loggedIn, isAdmin } = useAccount()
+  const { role, loggedIn, isAdmin } = useContext(Account)
 
   return (
     <nav className="bottomNav" aria-label="모바일 메뉴">

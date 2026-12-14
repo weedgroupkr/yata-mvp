@@ -3,15 +3,15 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
-function load(path) {
+function load(path, extra = {}) {
   const module = { exports: {} }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText, { exports: module.exports, module, URL, Intl, Date })
+  }).outputText, { exports: module.exports, module, URL, URLSearchParams, Intl, Date, ...extra })
   return module.exports
 }
-const { safeNext } = load('lib/navigation.ts')
-const { isFutureSlot, koreaToday, hasLessonEnded } = load('lib/booking-time.ts')
+const { safeNext, authNext } = load('lib/navigation.ts')
+const { isFutureSlot, koreaToday, hasLessonEnded, bookableSlots, initialSelection, canRequest } = load('lib/booking-time.ts')
 const { matchesServiceRegion } = load('lib/regions.ts')
 test('booking return paths survive login without opening another origin', () => {
   assert.equal(safeNext('/book?instructor=abc&pickup=%EC%84%9C%EC%9A%B8'), '/book?instructor=abc&pickup=%EC%84%9C%EC%9A%B8')
@@ -79,4 +79,73 @@ test('completion waits for the full lesson duration in Seoul time', () => {
     { duration_minutes: 1.5 }, { start_time: '24:00' }, { start_time: '' },
     { lesson_date: '2026-02-30' }, { lesson_date: '' },
   ]) assert.equal(hasLessonEnded({ ...lesson, ...invalid }, end), false)
+})
+
+test('never substitute another appointment for a missing date or time', () => {
+  const lesson_date = '2030-06-16'
+  const slots = bookableSlots(['10:00:00', '12:30', '22:00', '22:01', '10:00:12'].map(start_time => ({ lesson_date, start_time })), 0)
+  assert.equal(slots.length, 2)
+  assert.equal(initialSelection(slots, '', '').start_time, '10:00')
+  assert.equal(initialSelection(slots, lesson_date, '12:30:00').start_time, '12:30')
+  assert.equal(initialSelection(slots, lesson_date, '11:00').start_time, '')
+  assert.equal(initialSelection(slots, '2030-06-18', '10:00').lesson_date, '')
+  assert.equal(initialSelection(slots, '', '12:30').start_time, '')
+})
+test('price and instructor eligibility must all be valid', () => {
+  const teacher = { insurance_verified: true, dual_brake: true, licenses: ['2종 보통'], base_price_2h: 90000 }
+  assert.equal(canRequest(teacher), true)
+  for (const change of [{insurance_verified:false},{dual_brake:false},{licenses:[]},{base_price_2h:0},{base_price_2h:null}]) {
+    assert.equal(canRequest({ ...teacher, ...change }), false)
+  }
+})
+test('auth handoffs strip pickup and search text while retaining slot and scoped draft', () => {
+  const draft = 'c'.repeat(32)
+  const next = '/book?instructor=i&date=2030-06-16&time=10%3A00&draft=' + draft
+  assert.equal(authNext(next + '&pickup=PRIVATE&q=PRIVATE#PRIVATE'), next)
+  assert.equal(authNext('/book?instructor=i&pickup=PRIVATE'), '/book?instructor=i&location=required')
+  assert.equal(authNext('/profile'), '/profile')
+  assert.equal(authNext('/a/..//example.invalid'), null)
+})
+
+test('catalog follows stable ranges beyond 1000 slots and stops on errors and abort', async () => {
+  const { readPages } = load('lib/catalog.ts', { require: () => ({}) })
+  const ctl = new AbortController()
+  const ranges = []
+  const rows = await readPages(async (from, to) => {
+    ranges.push([from, to])
+    const data = Array.from({ length: Math.min(1001 - from, to - from + 1) }, (_, i) => from + i)
+    return { data, error: null }
+  }, ctl.signal)
+  assert.equal(rows.length, 1001)
+  assert.equal(rows[1000], 1000)
+  assert.equal(new Set(rows).size, 1001)
+  assert.deepEqual(ranges, [[0, 499], [500, 999], [1000, 1499]])
+  await assert.rejects(() => readPages(async () => ({ data: null, error: new Error('offline') }), ctl.signal), /offline/)
+  ctl.abort()
+  await assert.rejects(() => readPages(() => assert.fail('unexpected query'), ctl.signal), { name: 'AbortError' })
+})
+
+test('location handoff is scoped, expires and clears after booking or logout', () => {
+  const storage = new Map()
+  let now = 0
+  const { saveLocation, readLocation, clearLocations } = load('lib/location-draft.ts', {
+    crypto: require('node:crypto').webcrypto,
+    Date: { now: () => now },
+    sessionStorage: {
+      setItem(k, v) { storage.set(k, v) },
+      getItem(k) { return storage.get(k) },
+      removeItem(k) { storage.delete(k) },
+    },
+  })
+  const first = saveLocation('teacher-a', 'private meeting point')
+  assert.match(first, /^[0-9a-f]{32}$/)
+  assert.equal(readLocation('teacher-b', first), null)
+  assert.equal(readLocation('teacher-a', first).pickup, 'private meeting point')
+  now += 30 * 60000
+  assert.equal(readLocation('teacher-a', first), null)
+  assert.equal(storage.size, 0)
+  const next = saveLocation('teacher-a', 'second location')
+  clearLocations()
+  assert.equal(readLocation('teacher-a', next), null)
+  assert.equal(storage.size, 0)
 })

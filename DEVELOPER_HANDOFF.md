@@ -1,4 +1,6 @@
-# YA TA MVP 0.6 Developer Handoff
+# YA TA MVP 0.6 Developer Handoff (historical)
+
+Current setup and checks are in [README.md](README.md), [DEPLOY_TEST.md](DEPLOY_TEST.md) and [supabase/README.md](supabase/README.md).
 
 ## 현재 완성 범위
 - Email/password Auth
@@ -12,7 +14,7 @@
 - learner logbook
 - instructor profile edit
 - basic responsive navigation
-- RLS policies consolidated in `supabase/MVP_SETUP.sql`
+- The old installer is disabled. See the current database notes before working with a test project.
 
 ## Next priorities after closed beta
 1. Booking collision prevention / availability model

@@ -4,13 +4,13 @@ import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { safeNext } from '@/lib/navigation'
+import { authNext } from '@/lib/navigation'
 
 
 function LoginContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const next = safeNext(searchParams.get('next'))
+  const next = authNext(searchParams.get('next'))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)

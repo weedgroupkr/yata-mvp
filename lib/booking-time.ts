@@ -26,3 +26,30 @@ export function hasLessonEnded(lesson: ScheduledLesson, now = Date.now()): boole
   const end = start + lesson.duration_minutes * 60_000
   return Number.isFinite(end) && end <= now
 }
+
+// create_booking_request accepts HH:MM and rejects lessons ending the next day.
+export function bookableSlots<T extends LessonSlot>(rows: T[], now = Date.now()): T[] {
+  return rows.filter(row => isFutureSlot(row, now) && row.start_time.slice(0, 5) < '22:00')
+    .map(row => row.start_time.length === 5 ? row : { ...row, start_time: row.start_time.slice(0, 5) })
+}
+
+export function initialSelection(slots: LessonSlot[], date: string, time: string): LessonSlot {
+  const available = date ? slots.filter(slot => slot.lesson_date === date) : slots
+  const first = available[0]
+  const exact = time && /^(?:[01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(time)
+    ? available.find(slot => slot.start_time === time.slice(0, 5)) : undefined
+  if (time && !date) return { lesson_date: '', start_time: '' }
+  return {
+    lesson_date: first?.lesson_date ?? '',
+    start_time: (time ? exact : first)?.start_time ?? '',
+  }
+}
+
+type InstructorChecks = {
+  insurance_verified: boolean; dual_brake: boolean; licenses: string[]; base_price_2h: number
+}
+
+export function canRequest(instructor: InstructorChecks) {
+  return instructor.insurance_verified === true && instructor.dual_brake === true &&
+    (instructor.licenses?.length ?? 0) > 0 && Number(instructor.base_price_2h) > 0
+}

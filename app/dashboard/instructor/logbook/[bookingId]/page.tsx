@@ -7,14 +7,11 @@ import { supabase } from '@/lib/supabase'
 
 type Booking = {
   id: string
-  learner_id: string
-  instructor_id: string
   lesson_type: string
   lesson_date: string
   start_time: string
   duration_minutes: number
   pickup_text: string
-  amount: number
   status: string
 }
 
@@ -103,7 +100,7 @@ export default function InstructorLogbookPage() {
           error: bookingError,
         } = await supabase
           .from('bookings')
-          .select('*')
+          .select('id,lesson_type,lesson_date,start_time,duration_minutes,pickup_text,status')
           .eq('id', bookingId)
           .eq('instructor_id', instructorData.id)
           .maybeSingle()
