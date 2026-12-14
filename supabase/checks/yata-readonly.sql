@@ -101,7 +101,7 @@ checks(category, target, result, note) as (
          when pg_catalog.has_column_privilege(c.role_id,r.relid,a.attnum,'UPDATE')
          then 'REVIEW' else 'OK' end, '직접 수정 권한 확인'
   from (values ('profiles','role'),('instructors','active'),('instructors','insurance_verified')) as x(tbl,col)
-    join relations r on r.table_name=x.tbl cross join clients c
+    join relations r on r.schema_name='public' and r.table_name=x.tbl cross join clients c
     left join pg_catalog.pg_attribute a on a.attrelid=r.relid and a.attname=x.col and not a.attisdropped
   union all
   select 'direct_grants', c.rolname || ' / ' || r.label,
@@ -144,7 +144,7 @@ checks(category, target, result, note) as (
     case when t.oid is null then 'MISSING'
          when t.tgenabled in ('O','A') and p.proname=e.fn and n.nspname='yata_private'
            then 'OK' else 'REVIEW' end, '트리거 활성화 및 연결된 함수 확인'
-  from expected_trigger e join relations r on r.table_name=e.table_name
+  from expected_trigger e join relations r on r.schema_name='public' and r.table_name=e.table_name
   left join pg_catalog.pg_trigger t on t.tgrelid=r.relid and t.tgname=e.trigger_name and not t.tgisinternal
   left join pg_catalog.pg_proc p on p.oid=t.tgfoid
   left join pg_catalog.pg_namespace n on n.oid=p.pronamespace

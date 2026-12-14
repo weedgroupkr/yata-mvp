@@ -99,6 +99,8 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
     await t.test('audit distinguishes partial, duplicate and covering indexes on newly added tables', () => {
       const changed = sql([
         'begin;',
+        'create table yata_private.bookings(id int);',
+        'create table yata_private.profiles(id int);',
         'create table yata_private.fixture_extra(id int, owner_id uuid references auth.users(id), active boolean);',
         'grant select on yata_private.fixture_extra to anon;',
         'create unique index fx_one on yata_private.fixture_extra(owner_id) where active;',
@@ -109,6 +111,8 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
         'create index fx_full_and_partial on public.bookings(learner_id) where status is not null;',
         audit + ';', 'rollback;',
       ].join('\n'))
+      assert.doesNotMatch(changed, /MISSING\|trigger\|bookings_record_event\|/)
+      assert.doesNotMatch(changed, /protected_columns\|.*yata_private\.profiles/)
       assert.match(changed, /REVIEW\|rls\|yata_private\.fixture_extra\|/)
       assert.match(changed, /REVIEW\|direct_grants\|anon \/ yata_private\.fixture_extra\|/)
       assert.match(changed, /REVIEW\|foreign_key_partial_index\|yata_private\.fixture_extra \/ fixture_extra_owner_id_fkey\|/)
