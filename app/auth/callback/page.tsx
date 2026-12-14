@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { safeNext } from '@/lib/navigation'
+import { authNext } from '@/lib/navigation'
 
 
 function CallbackContent() {
@@ -29,8 +29,8 @@ function CallbackContent() {
         setError('이메일 인증 정보를 확인하지 못했습니다. 인증을 완료한 뒤 로그인해주세요.')
         return
       }
-      const metaNext = safeNext(data.session.user.user_metadata?.post_auth_next ?? null)
-      const queryNext = safeNext(sp.get('next'))
+      const metaNext = authNext(data.session.user.user_metadata?.post_auth_next ?? null)
+      const queryNext = authNext(sp.get('next'))
       const [{ data: profile, error: profileError }, { data: isAdmin, error: adminError }] = await Promise.all([
         supabase.from('profiles').select('role').eq('id', data.session.user.id).maybeSingle(),
         supabase.rpc('is_admin'),

@@ -3,7 +3,7 @@ import './marketplace.css'
 import './ux.css'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { BottomNav, Header } from '@/components/navigation'
+import { AccountProvider, BottomNav, Header } from '@/components/navigation'
 import { SUPPORT_EMAIL, supportMailto } from '@/lib/support'
 
 export const metadata: Metadata = {
@@ -16,6 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ko">
       <body>
         <a className="skipLink" href="#main-content">본문으로 바로가기</a>
+        <AccountProvider>
         <Header />
         <div id="main-content" tabIndex={-1}>{children}</div>
         <footer className="siteFooter">
@@ -26,10 +27,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/privacy">개인정보처리방침</Link>
             </nav>
             <p>이메일 문의 · <a href={supportMailto()}>{SUPPORT_EMAIL}</a></p>
-            <p>YA TA · WEED 설립 준비</p>
+            <p>YA TA · 주식회사 위드그룹</p>
           </div>
         </footer>
         <BottomNav />
+        </AccountProvider>
       </body>
     </html>
   )

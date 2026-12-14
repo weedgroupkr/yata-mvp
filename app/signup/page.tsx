@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { safeNext } from '@/lib/navigation'
+import { authNext } from '@/lib/navigation'
 
 type Role = 'learner' | 'instructor'
 
@@ -12,7 +12,7 @@ type Role = 'learner' | 'instructor'
 function SignupContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const next = safeNext(searchParams.get('next'))
+  const next = authNext(searchParams.get('next'))
 
   const [role, setRole] = useState<Role | null>(next ? 'learner' : null)
   const [displayName, setDisplayName] = useState('')
@@ -92,7 +92,7 @@ function SignupContent() {
         <h1>{next ? '예약을 계속하려면 가입해주세요' : '야 타 시작하기'}</h1>
         <p>
           {next
-            ? '선택한 교관과 장소는 그대로 유지됩니다.'
+            ? '이 탭에서 가입을 마친 후 예약을 이어갈 수 있습니다. 새 탭에서는 시작 장소를 다시 확인해주세요.'
             : '먼저 어떤 방식으로 야 타를 이용할지 선택해주세요.'}
         </p>
 

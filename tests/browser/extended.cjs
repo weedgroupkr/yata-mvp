@@ -27,6 +27,9 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       state.calls.push({ name, method, payload })
       let status = 200, body = null
       if (state.fail === name) { status = 503; body = { message: name === 'instructor_availability' ? 'SLOT_CONFLICT' : 'fixture failure' } }
+      else if (name === 'create_booking_request' && state.conflict) {
+        status = 409; body = { message: 'SLOT_CONFLICT' }
+      }
       else if (name === 'signup') {
         if (state.signupLimit) { status = 429; body = { code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' } }
         else body = { ...user, identities: [{ id: user.id }] }
@@ -110,8 +113,10 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.getByRole('button', { name: '소비자로 가입하기' }).click()
     await guest.getByRole('status').filter({ hasText: '회원가입이 완료' }).waitFor()
     const signup = guestState.calls.filter(c => c.name === 'signup').at(-1)
-    assert.equal(signup.payload.data.post_auth_next, next)
-    assert.equal(await guest.locator('main').getByRole('link', { name: '로그인', exact: true }).getAttribute('href'), '/login?next=' + encodeURIComponent(next))
+    const cleanNext = '/book?instructor=' + instructor.id + '&location=required'
+    assert.equal(signup.payload.data.post_auth_next, cleanNext)
+    assert.ok(!JSON.stringify(signup.payload).includes('pickup'))
+    assert.equal(await guest.locator('main').getByRole('link', { name: '로그인', exact: true }).getAttribute('href'), '/login?next=' + encodeURIComponent(cleanNext))
     await guest.goto(origin + '/auth/callback?code=invalid-code')
     await guest.getByRole('heading', { name: '인증 확인이 필요합니다' }).waitFor()
     console.log('PASS signup consent, email limit and retry, reservation continuation, invalid callback')
@@ -255,6 +260,11 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     guestState.academy = { ...guestState.academy, status: 'paused' }
     await guest.reload()
     await guest.getByText('제휴 학원이 현재 예약 준비 중이거나 운영 중지 상태입니다.', { exact: false }).waitFor()
+    await guest.goto(origin + '/instructors/' + instructor.id)
+    await guest.getByText('제휴 학원이 현재 예약 준비 중이거나 운영 중지 상태입니다.', { exact: false }).waitFor()
+    assert.equal(await guest.getByRole('link', { name: '이 교관에게 예약 요청' }).count(), 0)
+    await guest.goto(origin + '/book?instructor=' + instructor.id)
+    await guest.getByText('제휴 학원이 현재 예약 준비 중이거나 운영 중지 상태입니다.', { exact: false }).waitFor()
     assert.equal(await guest.getByRole('button', { name: '예약 요청하기', exact: true }).isDisabled(), true)
     guestState.fail = 'get_booking_academy'
     await guest.reload()
@@ -272,6 +282,41 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     console.log('PASS partner onboarding, instructor assignment, monthly report, reload, provider display, paused/error booking block and admin denial')
 
 
+    const book = origin + '/book?instructor=' + instructor.id
+    const request = guest.getByRole('button', { name: '예약 요청하기', exact: true })
+    const time = guest.getByLabel('가능 시간', { exact: true })
+    await guest.goto(book + '&date=2030-06-16&time=13%3A00')
+    await guest.getByText('선택했던 일정은 더 이상 예약할 수 없습니다.', { exact: false }).waitFor()
+    assert.equal(await time.inputValue(), '')
+    assert.equal(await request.isDisabled(), true)
+    await time.selectOption('10:00')
+    await guest.getByRole('region', { name: '수업 제공 학원' }).getByRole('heading').waitFor()
+    assert.equal(await request.isEnabled(), true)
+    await guest.getByPlaceholder('예: 서울 강남구 역삼동').fill('보존할 장소')
+    guestState.slots = [{ instructor_id: instructor.id, lesson_date: '2030-06-18', start_time: '15:00' }]
+    await guest.getByRole('button', { name: '가능 시간 새로고침' }).click()
+    await guest.getByText('선택한 시간은 마감되었습니다.', { exact: false }).waitFor()
+    assert.equal(await request.isDisabled(), true)
+    assert.equal(await guest.getByLabel('가능 날짜', { exact: true }).inputValue(), '')
+    assert.equal(await guest.getByPlaceholder('예: 서울 강남구 역삼동').inputValue(), '보존할 장소')
+    await guest.goto(book + '&draft=00000000000000000000000000000000')
+    await guest.getByText('시작 장소를 다시 입력해주세요.', { exact: false }).waitFor()
+    assert.equal(await request.isDisabled(), true)
+    assert.equal(await guest.getByPlaceholder('예: 서울 강남구 역삼동').inputValue(), '')
+    await guest.getByLabel('시작 장소', { exact: true }).fill('보존할 장소')
+    guestState.conflict = true
+    await request.click()
+    await guest.getByText('선택한 시간은 마감되었습니다.', { exact: false }).waitFor()
+    assert.equal(await request.isDisabled(), true)
+    assert.equal(await guest.getByLabel('시작 장소', { exact: true }).inputValue(), '보존할 장소')
+    guestState.conflict = false
+    guestState.fail = 'create_booking_request'
+    await guest.goto(book)
+    await request.click()
+    await guest.getByText('접수 결과를 확인하지 못했습니다.', { exact: false }).waitFor()
+    assert.equal(await request.isDisabled(), true)
+    assert.equal(guestState.calls.filter(c => c.name === 'create_booking_request').length, 2)
+    console.log('PASS stale time, closed date, retained input, expired draft, paused academy, conflict and uncertain response')
     guestState.fail = 'instructors'
     await guest.goto(origin)
     await guest.getByRole('alert').filter({ hasText: '불러오지 못했습니다' }).waitFor()
@@ -286,7 +331,15 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.goto(origin + '/map')
     await guest.getByText('지도를 불러오지 못했습니다.', { exact: false }).waitFor()
     await guest.locator('.yataMapCard').waitFor()
-    assert.equal(await guest.getByRole('button', { name: '지역 검색', exact: true }).isDisabled(), true)
+    const search = guest.getByRole('button', { name: '지역 검색', exact: true })
+    assert.equal(await search.isEnabled(), true)
+    await guest.getByLabel('연수 지역 검색').fill('서울 노원구')
+    await search.click()
+    await guest.getByText('조건에 맞는 등록 교관이 없습니다.', { exact: false }).waitFor()
+    assert.equal(await guest.locator('.yataMapCard').count(), 0)
+    await guest.getByRole('button', { name: '강남구', exact: true }).click()
+    await guest.locator('.yataMapCard').waitFor()
+    assert.equal(await guest.locator('.yataMapCanvasWrap').count(), 0)
     console.log('PASS homepage API failure, list region matching and map SDK failure fallback')
     assert.deepEqual(errors, [])
     assert.deepEqual(external, [])

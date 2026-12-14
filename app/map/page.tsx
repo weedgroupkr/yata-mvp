@@ -1,14 +1,281 @@
 'use client'
-import Link from'next/link';import Script from'next/script';import{Suspense,useEffect,useMemo,useRef,useState}from'react';import{useSearchParams}from'next/navigation';import{LocateFixed,MapPin,Search,ShieldCheck}from'lucide-react';import{supabase}from'@/lib/supabase';import{lessonTypes}from'@/lib/data'
-import{isFutureSlot}from'@/lib/booking-time';import{matchesServiceRegion}from'@/lib/regions'
+
+import Script from 'next/script'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { LocateFixed, MapPin, Search, ShieldCheck } from 'lucide-react'
+import { LocationLink } from '@/components/location-link'
+import { supabase } from '@/lib/supabase'
+import { lessonTypes } from '@/lib/data'
+import { canRequest, isFutureSlot } from '@/lib/booking-time'
+import { readPages, fetchSlots } from '@/lib/catalog'
+import { readLocation } from '@/lib/location-draft'
+import { matchesServiceRegion } from '@/lib/regions'
+
 declare global{interface Window{kakao:any}}
-type Instructor={id:string;name:string;area:string;specialties:string[];vehicle:string;rating:number|string;reviews:number;lessons:number;base_price_2h:number;insurance_verified:boolean;dual_brake:boolean;licenses:string[]};type Availability={instructor_id:string;lesson_date:string;start_time:string};type ServiceRegion={instructor_id:string;region_name:string};type Place={address:string;lat:number;lng:number};type MapState='waiting'|'loading'|'ready'|'error';const KAKAO_KEY=process.env.NEXT_PUBLIC_KAKAO_JS_KEY,DEFAULT_CENTER={lat:37.4979,lng:127.0276};function koreaToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
-function MapContent(){const sp=useSearchParams(),initialQ=sp.get('q')??'',initialPurpose=sp.get('purpose')??'';const mapNode=useRef<HTMLDivElement>(null),mapRef=useRef<any>(null),markersRef=useRef<any[]>([]);const[sdkReady,setSdkReady]=useState(false),[mapState,setMapState]=useState<MapState>(KAKAO_KEY?'loading':'waiting'),[mapError,setMapError]=useState(''),[dataLoading,setDataLoading]=useState(true),[dataError,setDataError]=useState(''),[instructors,setInstructors]=useState<Instructor[]>([]),[availability,setAvailability]=useState<Availability[]>([]),[regions,setRegions]=useState<ServiceRegion[]>([]),[query,setQuery]=useState(initialQ),[purpose,setPurpose]=useState(initialPurpose),[place,setPlace]=useState<Place|null>(null),[searching,setSearching]=useState(false),[searchFailed,setSearchFailed]=useState(false),[message,setMessage]=useState('주소나 동네를 검색하면 해당 지역에서 활동하는 교관을 확인할 수 있습니다.');const autoSearched=useRef(false)
-useEffect(()=>{Promise.all([supabase.from('instructors').select('id,name,area,specialties,vehicle,rating,reviews,lessons,base_price_2h,insurance_verified,dual_brake,licenses').eq('active',true).order('rating',{ascending:false}),supabase.from('instructor_service_regions').select('instructor_id,region_name').eq('active',true),supabase.from('instructor_availability').select('instructor_id,lesson_date,start_time').eq('is_available',true).gte('lesson_date',koreaToday()).order('lesson_date').order('start_time')]).then(([i,r,a])=>{if(i.error||r.error||a.error){setDataError('교관 정보를 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.');setDataLoading(false);return}setInstructors((i.data??[])as Instructor[]);setRegions((r.data??[])as ServiceRegion[]);setAvailability(((a.data??[])as Availability[]).filter(slot=>isFutureSlot(slot)));setDataLoading(false)}).catch(()=>{setDataError('교관 정보를 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.');setDataLoading(false)})},[])
-useEffect(()=>{if(!sdkReady||!mapNode.current)return;const k=window.kakao;if(!k?.maps?.load){setMapState('error');setMapError('Kakao Maps SDK 객체를 찾지 못했습니다.');return}let cancelled=false;k.maps.load(()=>{if(cancelled||!mapNode.current)return;try{const map=new k.maps.Map(mapNode.current,{center:new k.maps.LatLng(DEFAULT_CENTER.lat,DEFAULT_CENTER.lng),level:6});mapRef.current=map;requestAnimationFrame(()=>map.relayout());setMapState('ready')}catch{setMapState('error');setMapError('Kakao 지도 초기화에 실패했습니다.')}});return()=>{cancelled=true}},[sdkReady])
-useEffect(()=>{if(mapState!=='ready'||!mapRef.current||!window.kakao?.maps)return;markersRef.current.forEach(m=>m.setMap(null));markersRef.current=[];if(!place)return;const p=new window.kakao.maps.LatLng(place.lat,place.lng),m=new window.kakao.maps.Marker({position:p});m.setMap(mapRef.current);markersRef.current.push(m);mapRef.current.setCenter(p);mapRef.current.setLevel(5)},[place,mapState])
-const availabilityByInstructor=useMemo(()=>{const m=new Map<string,Availability[]>();for(const slot of availability){const xs=m.get(slot.instructor_id)??[];xs.push(slot);m.set(slot.instructor_id,xs)}return m},[availability]);const matched=useMemo(()=>{if(searchFailed)return [];let list=instructors;if(place){const ids=new Set(regions.filter(r=>matchesServiceRegion(place.address,r.region_name)||matchesServiceRegion(r.region_name,place.address)).map(r=>r.instructor_id));list=list.filter(i=>ids.has(i.id))}if(purpose)list=list.filter(i=>(i.specialties??[]).some(s=>s.includes(purpose)||purpose.includes(s)));return [...list].sort((a,b)=>{const ac=availabilityByInstructor.get(a.id)?.length??0,bc=availabilityByInstructor.get(b.id)?.length??0;return Number(bc>0)-Number(ac>0)||bc-ac})},[instructors,regions,availabilityByInstructor,place,purpose,searchFailed])
-function runSearch(keyword:string){if(!keyword){setPlace(null);setSearchFailed(false);setMessage('전체 활동지역의 교관을 표시합니다.');return}if(mapState!=='ready'||!window.kakao?.maps?.services)return;setSearching(true);setMessage('지역을 찾고 있습니다...');const finish=(f:Place)=>{setSearchFailed(false);setPlace(f);setMessage(`${f.address}에서 활동 가능한 교관을 표시합니다.`);setSearching(false)};const g=new window.kakao.maps.services.Geocoder();g.addressSearch(keyword,(r:any[],s:string)=>{if(s===window.kakao.maps.services.Status.OK&&r[0]){finish({address:r[0].address_name||keyword,lat:+r[0].y,lng:+r[0].x});return}new window.kakao.maps.services.Places().keywordSearch(keyword,(items:any[],ps:string)=>{if(ps===window.kakao.maps.services.Status.OK&&items[0])finish({address:items[0].address_name||items[0].road_address_name||items[0].place_name,lat:+items[0].y,lng:+items[0].x});else{setPlace(null);setSearchFailed(true);setMessage('검색 결과가 없습니다. 도로명 주소나 동 이름으로 다시 검색해 주세요.');setSearching(false)}})})}
-useEffect(()=>{if(mapState==='ready'&&initialQ&&!autoSearched.current){autoSearched.current=true;runSearch(initialQ)}},[mapState,initialQ])
-return <main className="container section pageTop">{KAKAO_KEY&&<Script id="kakao-maps-sdk" src={`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_KEY}&autoload=false&libraries=services`} strategy="afterInteractive" onReady={()=>setSdkReady(true)} onError={()=>{setMapState('error');setMapError('지도를 불러오지 못했습니다. 아래 목록에서 교관을 선택하거나 잠시 후 다시 시도해주세요.')}}/>}<div className="pageTitle"><span>YA TA MAP</span><h1>연수받을 지역에서 교관을 찾아보세요</h1><p><MapPin size={16}/>지역과 연수 목적을 기준으로 방문 가능한 교관을 찾습니다.</p></div><form className="yataMapSearch" onSubmit={e=>{e.preventDefault();runSearch(query.trim())}}><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="강남역, 판교역, 역삼동" aria-label="연수 지역 검색"/><select value={purpose} onChange={e=>setPurpose(e.target.value)} aria-label="연수 목적"><option value="">전체 연수</option>{lessonTypes.map(([title])=><option key={title} value={title}>{title}</option>)}</select><button type="submit" className="primaryBtn" disabled={mapState!=='ready'||searching}>{searching?'검색 중':'지역 검색'}</button></form>{!KAKAO_KEY&&<div className="bookingError">지도를 준비 중입니다. 아래 교관 목록에서 계속 찾아보실 수 있습니다.</div>}{mapState==='error'&&<div className="bookingError">{mapError}</div>}<div className="regionSuggestions" aria-label="빠른 지역 검색"><span>지역 바로 찾기</span>{['강남구','분당구','판교역'].map(region=><button key={region} type="button" disabled={mapState!=='ready'||searching} onClick={()=>{setQuery(region);runSearch(region)}}>{region}</button>)}<a className="mobileResultsJump" href="#instructor-results">교관 목록 보기 ↓</a></div><div className="yataMapLayout"><section className="yataMapResults" id="instructor-results" aria-label="교관 검색 결과"><div className="marketMeta"><div><strong>{dataLoading?'불러오는 중':`${matched.length}명`}</strong>의 교관</div><span><ShieldCheck size={15}/>실제 활동지역 기준</span></div><p className="yataMapMessage" role="status"><LocateFixed size={15}/>{message}</p><div className="yataMapCards">{dataError&&<p role="alert" className="bookingError">{dataError}</p>}{matched.map(i=>{const slots=availabilityByInstructor.get(i.id)??[],next=slots[0],bookable=i.insurance_verified&&i.dual_brake&&(i.licenses?.length??0)>0&&!!next;return <Link href={`/instructors/${i.id}?${new URLSearchParams({...(place?{pickup:place.address}:{}),...(query.trim()?{q:query.trim()}:{}),...(purpose?{purpose}:{})}).toString()}`} className="yataMapCard" key={i.id}><div><strong>{i.name} 교관</strong><span>{i.area}</span><small>{(i.specialties??[]).slice(0,3).join(' · ')||'운전 연수'} · {i.vehicle}</small><small>{next?`가장 빠른 예약 ${next.lesson_date} ${next.start_time} · 가능 ${slots.length}개`:'현재 공개된 예약 가능 시간 없음'}</small></div><div className="yataMapPrice"><b>{Number(i.base_price_2h).toLocaleString()}원</b><span>{bookable?'예약 가능':next?'검증 준비 중':'일정 준비 중'}</span></div></Link>})}{!dataLoading&&!dataError&&!searchFailed&&matched.length===0&&<div className="yataMapMessage">조건에 맞는 등록 교관이 없습니다. 지역이나 연수 목적을 변경해 보세요.<button type="button" className="ghostBtn" onClick={()=>{setQuery('');setPurpose('');runSearch('')}}>전체 교관 보기</button></div>}</div></section><section className="yataMapCanvasWrap"><div ref={mapNode} className="yataKakaoMap" aria-label="Kakao 지도"/>{mapState==='loading'&&<div className="yataMapLoading">Kakao 지도를 불러오고 있습니다...</div>}{mapState==='error'&&<div className="yataMapLoading">지도 연결 실패</div>}{place&&<div className="yataMapSelected"><MapPin size={15}/><span>{place.address}</span></div>}</section></div></main>}
-export default function MapPage(){return <Suspense fallback={<main className="container section pageTop"><div className="panel">지도 검색을 준비하는 중...</div></main>}><MapContent/></Suspense>}
+type Instructor={id:string;name:string;area:string;specialties:string[];vehicle:string;rating:number|string;reviews:number;lessons:number;base_price_2h:number;insurance_verified:boolean;dual_brake:boolean;licenses:string[]}
+type Availability={instructor_id:string;lesson_date:string;start_time:string}
+type ServiceRegion={instructor_id:string;region_name:string}
+type Place={address:string;lat:number;lng:number}
+type MapState='waiting'|'loading'|'ready'|'error'
+const KAKAO_KEY=process.env.NEXT_PUBLIC_KAKAO_JS_KEY,DEFAULT_CENTER={lat:37.4979,lng:127.0276};
+
+function MapContent() {
+  const params = useSearchParams()
+  const draft = params.get('draft') || ''
+  const initialQ = params.get('q') || ''
+  const initialPurpose = params.get('purpose') || ''
+  const mapNode = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<any>(null)
+  const version = useRef(0)
+  const timeout = useRef<number | undefined>(undefined)
+  const [sdkReady, setSdkReady] = useState(false)
+  const [mapState, setMapState] = useState<MapState>(KAKAO_KEY ? 'loading' : 'waiting')
+  const [dataLoading, setDataLoading] = useState(true)
+  const [dataError, setDataError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const [instructors, setInstructors] = useState<Instructor[]>([])
+  const [availability, setAvailability] = useState<Availability[]>([])
+  const [regions, setRegions] = useState<ServiceRegion[]>([])
+  const [query, setQuery] = useState(initialQ)
+  const typed = useRef(false)
+  const [purpose, setPurpose] = useState(initialPurpose)
+  const [place, setPlace] = useState<Place | null>(null)
+  const [searching, setSearching] = useState(false)
+  const [searchFailed, setSearchFailed] = useState(false)
+  const [applied, setApplied] = useState('')
+  const [message, setMessage] = useState('주소나 동네를 검색하면 해당 지역에서 활동하는 교관을 확인할 수 있습니다.')
+  const [onlyAvailable, setOnlyAvailable] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  const local = mapState === 'error' || mapState === 'waiting'
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const signal = controller.signal
+    setDataError('')
+    setDataLoading(true)
+    void Promise.all([
+      readPages<Instructor>((from, to) => supabase.from('instructors')
+        .select('id,name,area,specialties,vehicle,rating,reviews,lessons,base_price_2h,insurance_verified,dual_brake,licenses')
+        .eq('active', true).order('rating', { ascending: false }).order('id')
+        .range(from, to).abortSignal(signal), signal),
+      readPages<ServiceRegion>((from, to) => supabase.from('instructor_service_regions')
+        .select('instructor_id,region_name').eq('active', true).order('instructor_id').order('region_name')
+        .range(from, to).abortSignal(signal), signal),
+      fetchSlots(signal),
+    ]).then(([people, coverage, times]) => {
+      if (signal.aborted) return
+      setInstructors(people); setRegions(coverage); setAvailability(times); setNow(Date.now())
+    }).catch(() => {
+      if (!signal.aborted) setDataError('교관 정보를 불러오지 못했습니다. 연결을 확인하고 다시 시도해주세요.')
+    }).finally(() => { if (!signal.aborted) setDataLoading(false) })
+    return () => controller.abort()
+  }, [retry])
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now())
+    const timer = window.setInterval(tick, 60_000)
+    window.addEventListener('focus', tick)
+    return () => {
+      window.removeEventListener('focus', tick)
+      window.clearInterval(timer); window.clearTimeout(timeout.current); version.current++
+    }
+  }, [])
+
+  useEffect(() => {
+    if (mapState !== 'loading') return
+    let disposed = false
+    const timer = window.setTimeout(() => setMapState('error'), 9000)
+    if (sdkReady && mapNode.current) {
+      const maps = window.kakao?.maps
+      try {
+        maps.load(() => {
+          if (disposed || !mapNode.current) return
+          try {
+            if (!maps.services) throw new Error('services missing')
+            mapRef.current = new maps.Map(mapNode.current, {
+              center: new maps.LatLng(DEFAULT_CENTER.lat, DEFAULT_CENTER.lng), level: 6,
+            })
+            setMapState('ready')
+          } catch { setMapState('error') }
+        })
+      } catch { setMapState('error') }
+    }
+    return () => { disposed = true; window.clearTimeout(timer) }
+  }, [sdkReady, mapState])
+
+  useEffect(() => {
+    if (mapState !== 'ready' || !mapRef.current || !place) return
+    const maps = window.kakao.maps
+    const point = new maps.LatLng(place.lat, place.lng)
+    const marker = new maps.Marker({ position: point })
+    marker.setMap(mapRef.current)
+    mapRef.current.relayout()
+    mapRef.current.setCenter(point)
+    mapRef.current.setLevel(5)
+    return () => marker.setMap(null)
+  }, [place, mapState])
+
+  const byInstructor = useMemo(() => {
+    const index = new Map<string, Availability[]>()
+    for (const slot of availability) {
+      if (!isFutureSlot(slot, now)) continue
+      const slots = index.get(slot.instructor_id) || []
+      slots.push(slot)
+      index.set(slot.instructor_id, slots)
+    }
+    return index
+  }, [availability, now])
+
+  const matched = useMemo(() => {
+    if (searchFailed || searching || dataError || dataLoading) return []
+    const address = place?.address || applied
+    const ids = address ? new Set(regions.filter(r => matchesServiceRegion(address, r.region_name) ||
+      matchesServiceRegion(r.region_name, address)).map(r => r.instructor_id)) : null
+    const open = (i: Instructor) => canRequest(i) && byInstructor.has(i.id)
+    return instructors.filter(i => (!ids || ids.has(i.id)) && (!onlyAvailable || open(i)) &&
+      (!purpose || (i.specialties ?? []).some(s => s.includes(purpose) || purpose.includes(s))))
+      .sort((a, b) => Number(open(b)) - Number(open(a)) ||
+        (byInstructor.get(b.id)?.length ?? 0) - (byInstructor.get(a.id)?.length ?? 0))
+  }, [searchFailed, searching, dataError, dataLoading, place, applied, regions, instructors, purpose, onlyAvailable, byInstructor])
+
+  function runSearch(keyword: string) {
+    const current = ++version.current
+    window.clearTimeout(timeout.current)
+    setSearching(false)
+    setPlace(null)
+    setSearchFailed(false)
+    setApplied(keyword)
+    if (!keyword) { setMessage('전체 활동지역의 교관을 표시합니다.'); return }
+    function useText() {
+      if (version.current !== current) return
+      window.clearTimeout(timeout.current)
+      version.current++
+      setSearching(false)
+      setMessage('등록된 활동지역에서 ‘' + keyword + '’을 검색했습니다. 시·군·구 또는 동 이름으로 찾아보세요.')
+    }
+    if (mapState !== 'ready' || !window.kakao?.maps?.services) { useText(); return }
+    setSearching(true)
+    setMessage('지역을 찾고 있습니다...')
+    timeout.current = window.setTimeout(useText, 8000)
+    const services = window.kakao.maps.services
+    function finish(item: any) {
+      if (version.current !== current) return
+      const lat = Number(item.y), lng = Number(item.x)
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) { useText(); return }
+      const address = item.address_name || item.road_address_name || item.place_name || keyword
+      window.clearTimeout(timeout.current)
+      version.current++
+      setPlace({ address, lat, lng })
+      setMessage(address + '에서 활동 가능한 교관을 표시합니다.')
+      setSearching(false)
+    }
+    try {
+      new services.Geocoder().addressSearch(keyword, (rows: any[], status: string) => {
+        if (current !== version.current) return
+        if (status === services.Status.OK && rows?.[0]) { finish(rows[0]); return }
+        try {
+          new services.Places().keywordSearch(keyword, (items: any[], result: string) => {
+            if (current !== version.current) return
+            if (result === services.Status.OK && items?.[0]) { finish(items[0]); return }
+            if (result !== 'ZERO_RESULT') { useText(); return }
+            window.clearTimeout(timeout.current)
+            version.current++
+            setSearching(false)
+            setSearchFailed(true)
+            setMessage('검색 결과가 없습니다. 도로명 주소나 동 이름으로 다시 검색해 주세요.')
+          })
+        } catch { useText() }
+      })
+    } catch { useText() }
+  }
+
+  useEffect(() => {
+    if (mapState === 'loading') return
+    if (typed.current) return
+    const keyword = readLocation('map', draft)?.query || initialQ
+    setQuery(keyword)
+    setPurpose(initialPurpose)
+    runSearch(keyword.trim())
+  }, [mapState, initialQ, initialPurpose, draft])
+
+  function editQuery(value: string) {
+    typed.current = true
+    setQuery(value)
+    if (searching) {
+      version.current++; window.clearTimeout(timeout.current)
+      setSearching(false); setSearchFailed(true); setMessage('지역 검색을 눌러 변경된 지역을 확인해주세요.')
+    }
+  }
+
+  return <main className="container section pageTop">
+    {KAKAO_KEY && <Script id="kakao-maps-sdk"
+      src={'https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + KAKAO_KEY + '&autoload=false&libraries=services'}
+      strategy="afterInteractive" onReady={() => setSdkReady(true)} onError={() => setMapState('error')}/>}
+    <div className="pageTitle"><span>YA TA MAP</span><h1>연수받을 지역에서 교관을 찾아보세요</h1>
+      <p><MapPin size={16}/>지역과 연수 목적을 기준으로 방문 가능한 교관을 찾습니다.</p>
+    </div>
+    <form className="yataMapSearch" onSubmit={e => { e.preventDefault(); runSearch(query.trim()) }}>
+      <Search size={19}/>
+      <input value={query} onChange={e => editQuery(e.target.value)} placeholder={local ? '강남구, 분당구, 백현동' : '강남역, 판교역, 역삼동'} aria-label="연수 지역 검색"/>
+      <select value={purpose} onChange={e => setPurpose(e.target.value)} aria-label="연수 목적">
+        <option value="">전체 연수</option>
+        {Array.from(new Set([...lessonTypes.map(([title]) => title), ...instructors.flatMap(i => i.specialties || [])])).map(title =>
+          <option key={title} value={title}>{title}</option>)}
+      </select>
+      <button type="submit" className="primaryBtn" disabled={mapState === 'loading' || searching}>{searching ? '검색 중' : '지역 검색'}</button>
+    </form>
+    {local && <div role="status" className="bookingError">지도를 불러오지 못했습니다. 지역 이름으로 교관을 검색할 수 있습니다. 역이나 건물 대신 시·군·구 또는 동을 입력해주세요.</div>}
+    <div className="regionSuggestions" aria-label="빠른 지역 검색">
+      <span>지역 바로 찾기</span>
+      {['강남구', '분당구', local ? '백현동' : '판교역'].map(region => <button key={region} type="button" disabled={mapState === 'loading'}
+        onClick={() => { setQuery(region); runSearch(region) }}>{region}</button>)}
+      <a className="mobileResultsJump" href="#instructor-results">교관 목록 보기 ↓</a>
+    </div>
+    <div className={'yataMapLayout' + (local ? ' listOnly' : '')}>
+      <section className="yataMapResults" id="instructor-results" aria-label="교관 검색 결과">
+        <div className="marketMeta">
+          <div><strong>{dataLoading || searching ? '확인 중' : dataError ? '조회 오류' : matched.length + '명'}</strong>{!dataError && !dataLoading && !searching && '의 교관'}</div>
+          <span><ShieldCheck size={15}/>활동지역 기준</span>
+        </div>
+        <label className="scheduleFilter"><input type="checkbox" checked={onlyAvailable} onChange={e => setOnlyAvailable(e.target.checked)}/> 신청 조건을 갖추고 일정이 있는 교관만</label>
+        <p className="yataMapMessage" role="status"><LocateFixed size={15}/>{message}</p>
+        <div className="yataMapCards">
+          {dataError && <div role="alert" className="bookingError">{dataError}{' '}
+            <button type="button" className="ghostBtn" onClick={() => setRetry(n => n + 1)}>다시 불러오기</button></div>}
+          {matched.map(i => {
+            const slots = byInstructor.get(i.id) || [], next = slots[0]
+            const href = '/instructors/' + i.id + (purpose ? '?purpose=' + encodeURIComponent(purpose) : '')
+            return <LocationLink href={href} className="yataMapCard" key={i.id}
+              scope={i.id} pickup={place?.address || applied} query={applied}>
+              <div><strong>{i.name} 교관</strong><span>{i.area}</span>
+                <small>{(i.specialties || []).slice(0, 3).join(' · ') || '운전 연수'} · {i.vehicle}</small>
+                <small>{next ? '가장 빠른 일정 ' + next.lesson_date + ' ' + next.start_time + ' · ' + slots.length + '개' : '현재 공개된 예약 가능 시간 없음'}</small>
+              </div>
+              <div className="yataMapPrice"><b>{Number(i.base_price_2h).toLocaleString('ko-KR')}원</b>
+                <span>{!canRequest(i) ? '확인 준비 중' : next ? '일정 확인' : '일정 준비 중'}</span></div>
+            </LocationLink>
+          })}
+          {!dataLoading && !dataError && !searching && !searchFailed && matched.length === 0 &&
+            <div className="yataMapMessage">조건에 맞는 등록 교관이 없습니다. 지역이나 연수 목적을 변경해 보세요.
+              <button type="button" className="ghostBtn" onClick={() => { setQuery(''); setPurpose(''); setOnlyAvailable(false); runSearch('') }}>전체 교관 보기</button>
+            </div>}
+        </div>
+      </section>
+      {!local && <section className="yataMapCanvasWrap">
+        <div ref={mapNode} className="yataKakaoMap" aria-label="Kakao 지도"/>
+        {mapState === 'loading' && <div className="yataMapLoading">Kakao 지도를 불러오고 있습니다...</div>}
+        {place && <div className="yataMapSelected"><MapPin size={15}/><span>{place.address}</span></div>}
+      </section>}
+    </div>
+  </main>
+}
+
+function MapKey() {
+  const params = useSearchParams()
+  return <MapContent key={params.toString()}/>
+}
+
+export default function MapPage() {
+  return ( <Suspense fallback={<main className="container section pageTop"><div className="panel">지도 검색을 준비하는 중...</div></main>}><MapKey/></Suspense>)
+}

@@ -20,6 +20,16 @@ type Booking = {
 const pageSize = 50
 const timestamp = (value: string) => new Date(value).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })
 
+function ProviderDetails({ bookingId }: { bookingId: string }) {
+  const [opened, setOpened] = useState(false)
+  return <details className="providerDetails" onToggle={event => {
+    if (event.currentTarget.open) setOpened(true)
+  }}>
+    <summary>예약 당시 수업 제공 학원 확인</summary>
+    {opened && <AcademyInfo bookingId={bookingId}/>}
+  </details>
+}
+
 export default function AdminBookingsPage() {
   const router = useRouter()
   const [items, setItems] = useState<Booking[]>([])
@@ -94,7 +104,7 @@ export default function AdminBookingsPage() {
       <div className="panelHead"><h2>{booking.lesson_type}</h2><strong className="status">{bookingStatusLabels[booking.status]}</strong></div>
       <p>{booking.lesson_date} {booking.start_time} · {booking.duration_minutes}분 · {Number(booking.amount).toLocaleString()}원</p>
       <p>시작 장소: {booking.pickup_text}</p><p className="bookingReference">예약번호: {booking.id}</p>
-      <AcademyInfo bookingId={booking.id}/><div className="adminContacts">{(['learner', 'instructor'] as const).map(recipient => {
+      <ProviderDetails bookingId={booking.id}/><div className="adminContacts">{(['learner', 'instructor'] as const).map(recipient => {
         const email = booking[`${recipient}_email`], contacted = booking[`${recipient}_contacted_at`]
         const href = bookingNoticeMailto(email, booking)
         return <section key={recipient}>

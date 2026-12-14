@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { LocationLink } from '@/components/location-link'
 import { useRouter } from 'next/navigation'
 import { BookOpen, RotateCcw } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -170,10 +171,6 @@ export default function LogbookPage() {
         <div style={{ display: 'grid', gap: 20, marginTop: 24 }}>
           {logs.map((log) => {
             const rebookHref = `/book?instructor=${log.instructor_id}${
-              log.booking?.pickup_text
-                ? `&pickup=${encodeURIComponent(log.booking.pickup_text)}`
-                : ''
-            }${
               log.booking?.lesson_type
                 ? `&purpose=${encodeURIComponent(log.booking.lesson_type)}`
                 : ''
@@ -241,9 +238,9 @@ export default function LogbookPage() {
                       <p>{log.next_goal}</p>
                     </div>
                   )}
-                  <Link href={rebookHref} className="primaryBtn" style={{ marginTop: 14 }}>
+                  <LocationLink href={rebookHref} scope={log.instructor_id} pickup={log.booking?.pickup_text || ''} className="primaryBtn" style={{ marginTop: 14 }}>
                     <RotateCcw size={16} /> 같은 교관과 이어서 연습
-                  </Link>
+                  </LocationLink>
                 </div>
               </section>
             )

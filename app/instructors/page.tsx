@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MapPin, Search, SlidersHorizontal, ShieldCheck } from 'lucide-react'
 import { InstructorCard } from '@/components/instructor-card'
+import { readPages } from '@/lib/catalog'
 import { supabase } from '@/lib/supabase'
 import { matchesServiceRegion } from '@/lib/regions'
 
@@ -16,7 +17,6 @@ type Instructor = {
   rating: number | string
   reviews: number
   lessons: number
-  next_slot: string | null
   intro: string | null
   active: boolean
 }
@@ -28,26 +28,24 @@ export default function InstructorsPage() {
   const [query, setQuery] = useState('')
   const [specialty, setSpecialty] = useState('전체')
 
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    async function loadInstructors() {
-      try {
-      const { data, error } = await supabase
-        .from('instructors')
-        .select('id,name,area,specialties,licenses,vehicle,rating,reviews,lessons,next_slot,intro,active')
-        .eq('active', true)
-        .order('rating', { ascending: false })
-
-      if (error) setError('교관 정보를 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.')
-      else setInstructors(data ?? [])
-      } catch { setError('교관 정보를 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해주세요.') }
-      finally { setLoading(false) }
-    }
-    loadInstructors()
-  }, [])
+    const ctl = new AbortController()
+    setLoading(true)
+    setError('')
+    void readPages<Instructor>((from, to) => supabase.from('instructors')
+      .select('id,name,area,specialties,licenses,vehicle,rating,reviews,lessons,intro,active')
+      .eq('active', true).order('rating', { ascending: false }).order('id')
+      .range(from, to).abortSignal(ctl.signal), ctl.signal)
+      .then(data => { if (!ctl.signal.aborted) setInstructors(data) })
+      .catch(() => { if (!ctl.signal.aborted) setError('교관 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.') })
+      .finally(() => { if (!ctl.signal.aborted) setLoading(false) })
+    return () => ctl.abort()
+  }, [attempt])
 
   const specialties = useMemo(() => {
     const values = instructors.flatMap((item) => item.specialties ?? [])
-    return ['전체', ...Array.from(new Set(values)).slice(0, 6)]
+    return ['전체', ...Array.from(new Set(values.filter(Boolean)))]
   }, [instructors])
 
   const filtered = useMemo(() => {
@@ -59,12 +57,12 @@ export default function InstructorsPage() {
         .join(' ')
         .toLowerCase()
       return matchesSpecialty && (!keyword || haystack.includes(keyword) ||
-        item.area.split(/[,·/;\n]+/).some(region => matchesServiceRegion(keyword, region.trim()) || matchesServiceRegion(region.trim(), keyword)))
+        (item.area || '').split(/[,·/;\n]+/).some(region => matchesServiceRegion(keyword, region.trim()) || matchesServiceRegion(region.trim(), keyword)))
     })
   }, [instructors, query, specialty])
 
   if (loading) return <main className="container section pageTop"><div className="panel">교관 정보를 불러오는 중...</div></main>
-  if (error) return <main className="container section pageTop"><div className="panel"><strong>교관 조회 오류</strong><p>{error}</p></div></main>
+  if (error) return <main className="container section pageTop"><div className="panel"><strong>교관 조회 오류</strong><p role="alert">{error}</p><button className="ghostBtn" type="button" onClick={() => setAttempt(n => n + 1)}>다시 찾기</button></div></main>
 
   return (
     <main className="container section pageTop">
@@ -82,7 +80,7 @@ export default function InstructorsPage() {
         <div className="marketFilterTitle"><SlidersHorizontal size={16}/> 교육 분야</div>
         <div className="filterChips">
           {specialties.map((item) => (
-            <button key={item} type="button" className={specialty === item ? 'active' : ''} onClick={() => setSpecialty(item)}>{item}</button>
+            <button key={item} type="button" aria-pressed={specialty === item} className={specialty === item ? 'active' : ''} onClick={() => setSpecialty(item)}>{item}</button>
           ))}
         </div>
       </section>
@@ -97,7 +95,7 @@ export default function InstructorsPage() {
           {filtered.map((instructor) => <InstructorCard key={instructor.id} instructor={instructor}/>) }
         </div>
       ) : (
-        <div className="panel emptyState"><strong>조건에 맞는 교관이 없습니다.</strong><p>검색어나 교육 분야를 바꿔 다시 찾아보세요.</p></div>
+        <div className="panel emptyState"><strong>조건에 맞는 교관이 없습니다.</strong><p>검색어나 교육 분야를 바꿔 다시 찾아보세요.</p><button type="button" className="ghostBtn" onClick={() => { setQuery(''); setSpecialty('전체') }}>검색 조건 초기화</button></div>
       )}
     </main>
   )

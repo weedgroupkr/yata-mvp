@@ -95,7 +95,7 @@ export default function InstructorProfilePage() {
 
         if (profileError) {
           setError(
-            `사용자 권한을 확인하지 못했습니다: ${profileError.message}`
+            '사용자 권한을 확인하지 못했습니다. 잠시 후 다시 시도해주세요.'
           )
           return
         }
@@ -133,7 +133,7 @@ export default function InstructorProfilePage() {
 
         if (error) {
           setError(
-            `교관 프로필을 불러오지 못했습니다: ${error.message}`
+            '교관 프로필을 불러오지 못했습니다. 다시 시도해주세요.'
           )
           return
         }
@@ -283,7 +283,7 @@ export default function InstructorProfilePage() {
 
       if (error) {
         setMessage(
-          `저장 실패: ${error.message}`
+          '교관 정보를 저장하지 못했습니다. 입력 항목을 확인한 후 다시 시도해주세요.'
         )
         return
       }

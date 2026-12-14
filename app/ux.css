@@ -24,3 +24,15 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .bookingActionNotice:empty{display:none}.bookingActionNotice{padding:12px 14px;background:#edf8f1;color:#17603b;border-radius:12px}.bookingCancelDialog{max-height:calc(100dvh - 48px);overflow:auto;border:1px solid var(--line)}.bookingCancelDialog h2{font-size:23px}.bookingCancelDialog>p{line-height:1.7}.bookingCancelActions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:22px}
 
 .academyInfo{grid-column:1/-1;flex-basis:100%;padding:16px;border:1px solid #e9dfd7;background:#fffaf6;border-radius:14px;margin:12px 0;min-width:0}.academyInfo h3{margin:8px 0}.academyInfo p{display:block;font-size:14px;line-height:1.7;margin:8px 0;color:#555;overflow-wrap:anywhere}.academyInfo summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;font-size:14px}.academyPolicy{white-space:pre-wrap}.partnerAdmin>.panel{margin:20px 0}.partnerAdmin label{display:grid;gap:7px;font-size:14px;font-weight:700}.partnerAdmin input:not([type=checkbox]),.partnerAdmin select,.partnerAdmin textarea{width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:white}.partnerAdmin textarea{min-height:100px;resize:vertical}.academyForm fieldset{border:0;margin:0;padding:0;min-width:0}.academyFields{display:grid;grid-template-columns:1fr 1fr;gap:16px}.academyForm fieldset>label{margin-top:18px}.partnerAdmin .academyCheck{display:flex;align-items:center}.academyCheck input{width:20px;height:20px;flex:none}.academyRow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid var(--line);flex-wrap:wrap}.academyRow p{margin:5px 0}.academyTable{overflow:auto}.academyTable table{border-collapse:collapse;width:100%;font-size:14px}.academyTable th,.academyTable td{text-align:left;white-space:nowrap;border-bottom:1px solid var(--line);padding:12px}.partnerAdmin li{margin:10px 0}.partnerAdmin p{line-height:1.8}@media(max-width:600px){.academyFields{grid-template-columns:1fr}.academyRow>label{width:100%}}
+
+.yataMapLayout.listOnly { display: block; }
+.listOnly .yataMapResults { max-height: none; overflow: visible; padding: 0; }
+.listOnly .yataMapCards { grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); }
+.scheduleFilter { display: flex; align-items: center; gap: 9px; min-height: 44px; cursor: pointer; font-size: 14px; }
+.scheduleFilter input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.yataMapCard small, .bookingSummary .helper { color: #606060; font-size: 13px; }
+.yataMapCard, .yataMapMessage, .yataMapSelected { overflow-wrap: anywhere; }
+.yataMapMessage button { flex-shrink: 0; }
+.yataMapPrice span { font-size: 12px; }
+.bookingSummary .bookingField input, .bookingSummary .bookingField select { font-size: 16px; }
+.providerDetails summary { cursor: pointer; min-height: 44px; padding: 12px 0; font-weight: 700; }

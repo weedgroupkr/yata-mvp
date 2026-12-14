@@ -129,6 +129,7 @@ export default function InstructorRegisterPage() {
 
     setMessage('교관 등록이 완료되었습니다.')
 
+    window.dispatchEvent(new Event('yata:rolechange'))
     router.push('/dashboard/instructor')
     } catch { setMessage('등록 결과를 확인하지 못했습니다. 다시 등록하기 전에 교관센터에서 확인해주세요.') }
     finally { setLoading(false) }

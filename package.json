@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "check:catalog": "node scripts/check-catalog.cjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "check": "npm run test && npm run typecheck && npm run build",
