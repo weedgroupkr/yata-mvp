@@ -55,7 +55,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
         body = state.slots
       } else if (name === 'register_instructor') { state.hasInstructor = true; state.profile.role = 'instructor'; body = instructor.id }
       else if (name === 'admin_list_instructors') body = state.role === 'admin' ? [state.instructor] : []
-      else if (name === 'admin_review_instructor') { state.instructor.insurance_verified = payload.verified_insurance; state.instructor.active = payload.publish; body = null }
+      else if (name === 'admin_review_instructor') { state.instructor.insurance_verified = payload.verified_insurance ?? state.instructor.insurance_verified; state.instructor.active = payload.publish; body = null }
       else if (['bookings', 'lesson_logs', 'admin_list_bookings', 'get_booking_history'].includes(name)) body = []
       else if (name === 'yata_get_my_credential') body = null
       else { errors.push(`Unhandled API ${method} ${path}`); status = 500; body = { message: 'unknown fixture' } }
@@ -75,7 +75,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       await guest.goto(origin + path)
       await guest.waitForURL('**/login*')
     }
-    for (const path of ['/support', '/terms', '/privacy', '/instructor', '/signup', '/login', '/reset-password']) {
+    for (const path of ['/support', '/partners', '/terms', '/privacy', '/instructor', '/signup', '/login', '/reset-password']) {
       const response = await guest.goto(origin + path)
       assert.equal(response.status(), 200, path)
       await guest.locator('h1').first().waitFor()
@@ -89,12 +89,48 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     guestState.hasInstructor = true
     console.log('PASS public pages, mobile width, missing instructor/booking parameters and anonymous route guards')
 
+    await guest.goto(origin + '/instructor/register')
+    await guest.getByRole('link', { name: '로그인하고 등록하기' }).waitFor()
+    assert.equal(await guest.locator('main input').count(), 0)
+    await guest.getByRole('link', { name: '교관 회원가입' }).click()
+    await guest.getByRole('button', { name: '교관으로 가입하기' }).waitFor()
+    await guest.goto(origin + '/partners')
+    const partnerMail = new URL(await guest.getByRole('link', { name: '제휴 문의 메일 작성하기' }).getAttribute('href'))
+    assert.equal(partnerMail.pathname, 'admin@weedgroupkr.com')
+    assert.match(partnerMail.searchParams.get('subject'), /학원 제휴/)
+    guestState.directory = []
+    await guest.goto(origin)
+    await guest.getByRole('link', { name: '원하는 지역과 일정 문의하기', exact: false }).waitFor()
+    await guest.screenshot({ path: 'test-results/13-opening-mobile.png', fullPage: true })
+    await guest.getByLabel('연수 지역', { exact: true }).fill('강남역')
+    await guest.getByRole('link', { name: '주차', exact: true }).click()
+    await guest.getByRole('heading', { name: '첫 연수 일정을 준비하고 있어요' }).waitFor()
+    assert.equal(await guest.getByRole('link', { name: '일정 문의하기', exact: true }).getAttribute('href'), '/support#schedule')
+    await guest.getByRole('button', { name: '검색 조건 초기화' }).click()
+    await guest.waitForURL(origin + '/map')
+    await guest.reload()
+    await guest.getByRole('heading', { name: '첫 연수 일정을 준비하고 있어요' }).waitFor()
+    assert.equal(await guest.getByLabel('연수 지역 검색').inputValue(), '')
+    assert.equal(await guest.getByLabel('연수 목적').inputValue(), '')
+    await guest.goto(origin + '/instructors')
+    await guest.getByRole('link', { name: '일정 문의하기', exact: true }).waitFor()
+    guestState.directory = null
+    console.log('PASS first-visit schedule and partner inquiries, reset after reload, sign-in before instructor form')
     guestState.slots = [
       { instructor_id: instructor.id, lesson_date: '2030-06-15', start_time: '09:00' },
       { instructor_id: instructor.id, lesson_date: '2030-06-16', start_time: '10:00' },
       { instructor_id: instructor.id, lesson_date: '2030-06-17', start_time: '11:00' },
       { instructor_id: instructor.id, lesson_date: '2030-06-17', start_time: '16:00' },
     ]
+    await guest.goto(origin + '/instructors/' + instructor.id)
+    await guest.getByText('연결된 제휴 학원 정보가 없습니다.', { exact: false }).waitFor()
+    assert.equal(await guest.getByRole('link', { name: '이 교관에게 예약 요청' }).count(), 0)
+    await guest.goto(origin + '/book?instructor=' + instructor.id)
+    await guest.getByText('연결된 제휴 학원 정보가 없습니다.', { exact: false }).waitFor()
+    assert.equal(await guest.getByRole('button', { name: '예약 요청하기', exact: true }).isDisabled(), true)
+    console.log('PASS unlinked provider cannot book by direct URL or detail page')
+    guestState.academy = { name: '예시 학원', status: 'active' }
+    guestState.academyId = 'test-partner'
     await guest.goto(origin)
     await guest.locator('.instructorCard').filter({ hasText: '10:00' }).waitFor()
     assert.match(await guest.locator('.instructorCard').innerText(), /90,000원/)
@@ -350,14 +386,16 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await admin.locator('.scheduleCount').count(), 0)
     adminState.fail = ''
     console.log('PASS on-demand admin schedule counts and failure state')
-    await admin.getByRole('button', { name: '보험 확인 완료' }).click()
-    await admin.getByText('공개 중', { exact: true }).waitFor()
-    assert.equal(adminState.calls.filter(c => c.name === 'admin_review_instructor').at(-1).payload.publish, true)
-    await admin.getByRole('button', { name: '보류·비공개' }).click()
+    await admin.getByRole('button', { name: '비공개로 전환' }).click()
+    await admin.getByText('학원·요금 확인 필요', { exact: true }).waitFor()
+    assert.equal(adminState.instructor.insurance_verified, true)
+    assert.equal(adminState.instructor.active, false)
+    assert.equal(adminState.calls.filter(c => c.name === 'admin_review_instructor').at(-1).payload.verified_insurance, null)
+    await admin.getByRole('button', { name: '보험 확인 취소' }).click()
     await admin.getByText('검토 필요', { exact: true }).waitFor()
     assert.equal(adminState.instructor.active, false)
     await admin.getByRole('button', { name: '보험 확인 완료' }).click()
-    await admin.getByText('공개 가능', { exact: true }).waitFor()
+    await admin.getByText('학원·요금 확인 필요', { exact: true }).waitFor()
     await admin.getByRole('button', { name: '확인 후 공개' }).click()
     await admin.getByText('공개 중', { exact: true }).waitFor()
     await admin.goto(origin + '/auth/callback')

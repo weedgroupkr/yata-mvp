@@ -158,3 +158,31 @@ test('instructor guidance names each eligibility check without changing the publ
   assert.equal(missingRequirements(ready).length, 0)
   assert.equal(canRequest(ready), true)
 })
+
+test('reset forgets only the active map draft, including after remount', () => {
+  const items = new Map()
+  const storage = {
+    getItem: key => items.get(key) ?? null,
+    setItem: (key, value) => items.set(key, value),
+    removeItem: key => items.delete(key),
+  }
+  const api = () => load('lib/location-draft.ts', { sessionStorage: storage, crypto: require('node:crypto').webcrypto })
+  const first = api()
+  const id = first.saveLocation('map', '', '판교역')
+  const keep = first.saveLocation('lesson', '만남 장소', '다른 지역')
+  first.forgetLocation(id)
+  assert.equal(first.readLocation('map', id), null)
+  assert.equal(api().readLocation('map', id), null)
+  assert.equal(api().readLocation('lesson', keep).pickup, '만남 장소')
+})
+
+test('schedule and academy inquiry emails contain only empty topic prompts', () => {
+  const { supportMailto } = load('lib/support.ts', { encodeURIComponent })
+  for (const [topic, expected] of [['schedule', '희망 요일'], ['partner', '학원명']]) {
+    const link = new URL(supportMailto(topic, 'DO_NOT_INCLUDE'))
+    assert.equal(link.protocol, 'mailto:')
+    assert.equal(link.pathname, 'admin@weedgroupkr.com')
+    assert.ok(link.searchParams.get('body').includes(expected))
+    assert.ok(!link.href.includes('DO_NOT_INCLUDE'))
+  }
+})

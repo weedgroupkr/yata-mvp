@@ -43,14 +43,14 @@ export default function InstructorPage() {
           </span>
 
           <h1>
-            학원 이름이 아니라
+            제휴 학원과 함께
             <br />
-            <em>내 이름으로</em> 학생을 만나세요.
+            <em>내 수업</em>을 소개하세요.
           </h1>
 
           <p>
             자격, 전문 분야, 교육 차량, 가능한 시간을
-            등록하고 나만의 교관 프로필을 만들어 보세요.
+            등록해주세요. 소속 학원과 교육 자격을 확인한 뒤 수업을 공개합니다.
           </p>
 
           <Link
@@ -59,6 +59,7 @@ export default function InstructorPage() {
           >
             교관 사전등록
           </Link>
+          <p><Link href="/partners">학원 제휴 절차 보기 →</Link></p>
         </div>
 
         <div className="benefitGrid">

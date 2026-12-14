@@ -30,7 +30,7 @@ export default function SupportPage() {
         <h2 id="schedule-title">연수 일정 문의</h2>
         <p>원하는 일정이 보이지 않으면 연수 지역과 목적, 희망 요일·시간대를 알려주세요. 지역은 시·군·구까지만 적어주세요.</p>
         <a className="primaryBtn" href={supportMailto('schedule')}>일정 문의 메일 작성하기</a>
-        <p className="supportHint">메일 앱에서 내용을 확인하고 직접 보내주세요. 일정 문의만으로 예약이 접수되지는 않습니다.</p>
+        <p className="supportHint">메일 앱에서 내용을 확인하고 직접 보내주세요. 일정 문의만으로 예약이 접수되지는 않습니다. 메일 앱이 열리지 않으면 {SUPPORT_EMAIL} 주소로 보내주세요.</p>
       </section>
 
       <section className="contentCard" aria-labelledby="booking-help-title">
@@ -62,7 +62,8 @@ export default function SupportPage() {
 
       <section className="contentCard" aria-labelledby="service-status-title">
         <h2 id="service-status-title">서비스 준비 현황</h2>
-        <p>주식회사 위드그룹은 현재 YA TA 서비스를 준비하고 있습니다. 실차 연수 제휴 학원은 확보 전입니다.</p>
+        <p>주식회사 위드그룹은 운전학원과 함께 연수 지역과 교육 일정을 확인하고 있습니다.</p>
+        <Link href="/partners" className="ghostBtn">학원 제휴 문의</Link>
         <p>실제 수업 접수는 교육 제공자와 교관·차량·보험, 지역·가격·일정을 확인한 뒤 안내합니다.</p>
         <div className="supportLinks"><Link href="/terms">이용약관</Link><Link href="/privacy">개인정보처리방침</Link></div>
       </section>

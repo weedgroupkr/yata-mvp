@@ -16,8 +16,8 @@ begin
   insert into auth.users(id,email) values (learner,'learner@restore.invalid'), (coach,'coach@restore.invalid'),
     (admin_id,'admin@restore.invalid'), (gen_random_uuid(),'other@restore.invalid');
   insert into public.admin_users(user_id) values (admin_id);
-  insert into public.instructors(user_id,name,area,active,dual_brake,insurance_verified,licenses,base_price_2h)
-    values (coach,'복원 교관','서울 강남구',true,true,true,array['2종 보통'],90000) returning id into teacher;
+  insert into public.instructors(user_id,name,area,active,dual_brake,insurance_verified,licenses,specialties,base_price_2h)
+    values (coach,'복원 교관','서울 강남구',true,true,true,array['2종 보통'],array['주차'],90000) returning id into teacher;
   perform set_config('request.jwt.claim.sub',admin_id::text,true);
   academy := public.admin_save_academy(jsonb_build_object(
     'name','복원 학원','address','테스트 주소','public_phone','000','refund_policy','테스트 정책',

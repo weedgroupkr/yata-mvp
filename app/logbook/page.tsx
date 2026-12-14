@@ -95,7 +95,7 @@ export default function LogbookPage() {
   function averageSkill(skillKey: string) {
     const values = logs
       .flatMap((log) => log.skills || [])
-      .filter((skill) => skill.skill_key === skillKey)
+      .filter((skill) => skill.skill_key === skillKey && Number.isFinite(skill.score))
       .map((skill) => Number(skill.score))
 
     return values.length
@@ -148,13 +148,13 @@ export default function LogbookPage() {
         </div>
         <div>
           <span>주차</span>
-          <b>{parkingAverage === null ? '-' : `${parkingAverage}%`}</b>
-          <small>기록 평균</small>
+          <b>{parkingAverage === null ? '미평가' : `${parkingAverage}%`}</b>
+          <small>평가한 수업 평균</small>
         </div>
         <div>
           <span>차선 변경</span>
-          <b>{laneChangeAverage === null ? '-' : `${laneChangeAverage}%`}</b>
-          <small>기록 평균</small>
+          <b>{laneChangeAverage === null ? '미평가' : `${laneChangeAverage}%`}</b>
+          <small>평가한 수업 평균</small>
         </div>
       </div>
 
@@ -200,6 +200,7 @@ export default function LogbookPage() {
                   <span className="status">수업 완료</span>
                 </div>
 
+                {!log.skills?.length && <p className="helper">이번 수업에는 별도 숙련도 평가가 없습니다.</p>}
                 {(log.skills || []).length > 0 && (
                   <div style={{ marginTop: 20 }}>
                     <h3>이번 수업 숙련도</h3>
