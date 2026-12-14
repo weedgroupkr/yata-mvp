@@ -45,11 +45,19 @@ export function initialSelection(slots: LessonSlot[], date: string, time: string
   }
 }
 
-type InstructorChecks = {
+export type InstructorChecks = {
   insurance_verified: boolean; dual_brake: boolean; licenses: string[]; base_price_2h: number
 }
 
+export function missingRequirements(instructor: InstructorChecks) {
+  const missing: string[] = []
+  if (instructor.insurance_verified !== true) missing.push('보험 확인')
+  if (instructor.dual_brake !== true) missing.push('보조브레이크 등록')
+  if (!(instructor.licenses?.length > 0)) missing.push('교육 가능 종별 등록')
+  if (!(Number(instructor.base_price_2h) > 0)) missing.push('기본 2시간 가격 설정')
+  return missing
+}
+
 export function canRequest(instructor: InstructorChecks) {
-  return instructor.insurance_verified === true && instructor.dual_brake === true &&
-    (instructor.licenses?.length ?? 0) > 0 && Number(instructor.base_price_2h) > 0
+  return missingRequirements(instructor).length === 0
 }

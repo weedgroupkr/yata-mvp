@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { ComponentProps, ReactNode } from 'react'
 import { BookOpen, Gauge, Home, Search, UserRound } from 'lucide-react'
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { clearLocations } from '@/lib/location-draft'
 import { supabase } from '@/lib/supabase'
 
@@ -17,20 +17,44 @@ function NavLink(props: ComponentProps<typeof Link>) {
 
 type Role = 'learner' | 'instructor' | 'admin' | null
 
-const Account = createContext<{ role: Role; loggedIn: boolean; isAdmin: boolean }>({
-  role: null, loggedIn: false, isAdmin: false,
-})
+type AccountState = { role: Role; loggedIn: boolean; isAdmin: boolean }
+const guest: AccountState = { role: null, loggedIn: false, isAdmin: false }
+const serverSnapshot = () => guest
 
-// One auth subscription for both menus. Pages still check their own permissions.
+function createAccountStore() {
+  let value = guest
+  const listeners = new Set<() => void>()
+  return {
+    read: () => value,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    publish(next: AccountState) {
+      if (value.loggedIn === next.loggedIn && value.isAdmin === next.isAdmin && value.role === next.role) return
+      value = next
+      listeners.forEach(listener => listener())
+    },
+  }
+}
+
+const Account = createContext<ReturnType<typeof createAccountStore> | null>(null)
+
+function useAccount() {
+  const store = useContext(Account)
+  if (!store) throw new Error('AccountProvider missing')
+  // A returning session can arrive while Next is still hydrating one of the menus.
+  // Each menu starts with the same snapshot as its own server-rendered HTML.
+  return useSyncExternalStore(store.subscribe, store.read, serverSnapshot)
+}
+
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [role, setRole] = useState<Role>(null)
-  const [loggedIn, setLoggedIn] = useState(false)
-  const [isAdmin, setIsAdmin] = useState(false)
+  const [store] = useState(createAccountStore)
   useEffect(() => {
     let mounted = true
     let generation = 0
     let task: ReturnType<typeof setTimeout> | undefined
-    function reset() { setLoggedIn(false); setRole(null); setIsAdmin(false) }
+    function reset() { store.publish(guest) }
     async function syncUser(userId: string, request: number) {
       if (!mounted || request !== generation) return
       try {
@@ -39,11 +63,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           supabase.rpc('is_admin'),
         ])
         if (mounted && request === generation) {
-          setRole((data?.role as Role) ?? null)
-          setIsAdmin(admin === true)
+          store.publish({ loggedIn: true, role: (data?.role as Role) ?? null, isAdmin: admin === true })
         }
       } catch {
-        if (mounted && request === generation) { setRole(null); setIsAdmin(false) }
+        if (mounted && request === generation) store.publish({ ...guest, loggedIn: true })
       }
     }
     let currentId: string | undefined
@@ -65,7 +88,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       }
       currentId = userId
       if (!userId) { reset(); return }
-      setLoggedIn(true)
       // Keep network operations outside the auth callback.
       task = setTimeout(() => void syncUser(userId, request), 0)
     })
@@ -79,12 +101,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       clearTimeout(task)
       listener.subscription.unsubscribe()
     }
-  }, [])
-  return <Account.Provider value={{ role, loggedIn, isAdmin }}>{children}</Account.Provider>
+  }, [store])
+  return <Account.Provider value={store}>{children}</Account.Provider>
 }
 
 export function Header() {
-  const { role, loggedIn, isAdmin } = useContext(Account)
+  const { role, loggedIn, isAdmin } = useAccount()
   const [logoutError, setLogoutError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
 
@@ -135,7 +157,7 @@ export function Header() {
 }
 
 export function BottomNav() {
-  const { role, loggedIn, isAdmin } = useContext(Account)
+  const { role, loggedIn, isAdmin } = useAccount()
 
   return (
     <nav className="bottomNav" aria-label="모바일 메뉴">

@@ -127,17 +127,21 @@ function MapContent() {
     return index
   }, [availability, now])
 
-  const matched = useMemo(() => {
+  const inArea = useMemo(() => {
     if (searchFailed || searching || dataError || dataLoading) return []
     const address = place?.address || applied
     const ids = address ? new Set(regions.filter(r => matchesServiceRegion(address, r.region_name) ||
       matchesServiceRegion(r.region_name, address)).map(r => r.instructor_id)) : null
     const open = (i: Instructor) => canRequest(i) && byInstructor.has(i.id)
-    return instructors.filter(i => (!ids || ids.has(i.id)) && (!onlyAvailable || open(i)) &&
+    return instructors.filter(i => (!ids || ids.has(i.id)) &&
       (!purpose || (i.specialties ?? []).some(s => s.includes(purpose) || purpose.includes(s))))
       .sort((a, b) => Number(open(b)) - Number(open(a)) ||
         (byInstructor.get(b.id)?.length ?? 0) - (byInstructor.get(a.id)?.length ?? 0))
-  }, [searchFailed, searching, dataError, dataLoading, place, applied, regions, instructors, purpose, onlyAvailable, byInstructor])
+  }, [searchFailed, searching, dataError, dataLoading, place, applied, regions, instructors, purpose, byInstructor])
+
+  const scheduled = useMemo(() => inArea.filter(i => canRequest(i) && byInstructor.has(i.id)), [inArea, byInstructor])
+  const matched = onlyAvailable ? scheduled : inArea
+  const noTimes = inArea.length > 0 && !inArea.some(i => byInstructor.has(i.id))
 
   function runSearch(keyword: string) {
     const current = ++version.current
@@ -238,8 +242,20 @@ function MapContent() {
           <div><strong>{dataLoading || searching ? '확인 중' : dataError ? '조회 오류' : matched.length + '명'}</strong>{!dataError && !dataLoading && !searching && '의 교관'}</div>
           <span><ShieldCheck size={15}/>활동지역 기준</span>
         </div>
-        <label className="scheduleFilter"><input type="checkbox" checked={onlyAvailable} onChange={e => setOnlyAvailable(e.target.checked)}/> 신청 조건을 갖추고 일정이 있는 교관만</label>
+        <label className="scheduleFilter"><input type="checkbox" checked={onlyAvailable} onChange={e => setOnlyAvailable(e.target.checked)}/> 기본 조건을 갖추고 일정이 있는 교관만</label>
         <p className="yataMapMessage" role="status"><LocateFixed size={15}/>{message}</p>
+        {inArea.length > 0 && !scheduled.length && (
+          <section className="scheduleNotice" aria-label="공개 일정 안내">
+            <strong role="status">{noTimes ? '아직 공개된 연수 일정이 없습니다.' : '지금 신청할 수 있는 일정이 없습니다.'}</strong>
+            <p>검색 조건에 맞는 교관은 {inArea.length}명입니다. {onlyAvailable
+              ? '일정 필터만 해제하면 지역과 연수 목적을 유지한 채 교관을 볼 수 있습니다.'
+              : '아래에서 교관 정보를 먼저 확인할 수 있습니다.'}</p>
+            <div>
+              {onlyAvailable && <button type="button" className="ghostBtn" onClick={() => setOnlyAvailable(false)}>일정 필터 해제</button>}
+              <button type="button" className="ghostBtn" onClick={() => setRetry(n => n + 1)}>일정 다시 확인</button>
+            </div>
+          </section>
+        )}
         <div className="yataMapCards">
           {dataError && <div role="alert" className="bookingError">{dataError}{' '}
             <button type="button" className="ghostBtn" onClick={() => setRetry(n => n + 1)}>다시 불러오기</button></div>}
@@ -253,10 +269,10 @@ function MapContent() {
                 <small>{next ? '가장 빠른 일정 ' + next.lesson_date + ' ' + next.start_time + ' · ' + slots.length + '개' : '현재 공개된 예약 가능 시간 없음'}</small>
               </div>
               <div className="yataMapPrice"><b>{Number(i.base_price_2h).toLocaleString('ko-KR')}원</b>
-                <span>{!canRequest(i) ? '확인 준비 중' : next ? '일정 확인' : '일정 준비 중'}</span></div>
+                <span>{!canRequest(i) ? '예약 준비 중' : next ? '일정 확인' : '일정 준비 중'}</span></div>
             </LocationLink>
           })}
-          {!dataLoading && !dataError && !searching && !searchFailed && matched.length === 0 &&
+          {!dataLoading && !dataError && !searching && !searchFailed && inArea.length === 0 &&
             <div className="yataMapMessage">조건에 맞는 등록 교관이 없습니다. 지역이나 연수 목적을 변경해 보세요.
               <button type="button" className="ghostBtn" onClick={() => { setQuery(''); setPurpose(''); setOnlyAvailable(false); runSearch('') }}>전체 교관 보기</button>
             </div>}
