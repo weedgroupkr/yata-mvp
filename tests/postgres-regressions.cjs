@@ -63,7 +63,18 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
     t.diagnostic(sql('show server_version') + ' · private socket · 6 migrations + academy dispatch')
     sql(["set yata.fixture = 'isolated';", 'begin;', source('tests/postgres/fixture.sql'),
       ...migrations.map(name => source('supabase/migrations/' + name)),
-      source('supabase/releases/academy_dispatch.sql'), source('tests/postgres/after-migrations.sql'), 'commit;'].join('\n'))
+      'commit;'].join('\n'))
+    const release = source('supabase/releases/academy_dispatch.sql')
+    await t.test('failed dispatch installation leaves no tables, trigger or functions', () => {
+      const interrupted = release.replace("notify pgrst, 'reload schema';", 'select 1/0;')
+      assert.notEqual(interrupted,release)
+      assert.throws(() => sql(interrupted),/division by zero/)
+      assert.equal(sql("select to_regclass('yata_private.academy_members') is null and to_regclass('yata_private.academy_vehicles') is null and to_regclass('yata_private.academy_dispatch') is null"),'t')
+      assert.equal(sql("select to_regprocedure('public.dispatch_week(uuid,date)') is null"),'t')
+      assert.equal(sql("select count(*) from pg_trigger where tgname='booking_dispatch_guard'"),'0')
+    })
+    sql(release)
+    sql("set yata.fixture = 'isolated';\n" + source('tests/postgres/after-migrations.sql'))
 
     for (const file of ['database-booking-completion.sql', 'database-academy-operations.sql', 'database-verified-lessons.sql', 'database-academy-dispatch.sql']) {
       await t.test(file, () => {

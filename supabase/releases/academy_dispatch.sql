@@ -1,5 +1,27 @@
 -- YATA academy operations. Install as one transaction after verified_academy_and_assessment.
 -- No existing accounts, memberships, instructor profiles, or bookings are modified.
+begin;
+set local lock_timeout = '3s';
+set local statement_timeout = '20s';
+
+-- Check prerequisites without selecting any user rows. Never reset an existing install.
+do $preflight$
+begin
+  if not exists (select 1 from pg_trigger where tgrelid='public.bookings'::regclass
+    and tgname='booking_academy_confirm' and tgenabled in ('O','A')) then
+    raise exception 'ACADEMY_CONFIRMATION_REQUIRED';
+  end if;
+  perform u.id,u.email_confirmed_at from auth.users u where false;
+  perform a.user_id from public.admin_users a where false;
+  perform p.id,p.display_name from public.profiles p where false;
+  perform i.id,i.vehicle,i.insurance_verified,i.user_id from public.instructors i where false;
+  perform ba.booking_id,ba.academy_id from yata_private.booking_academies ba where false;
+  if has_schema_privilege('anon','yata_private','usage')
+      or has_schema_privilege('authenticated','yata_private','usage') then
+    raise exception 'PRIVATE_SCHEMA_ACCESS_REVIEW_REQUIRED';
+  end if;
+end $preflight$;
+
 create table yata_private.academy_members (
   academy_id uuid references yata_private.partner_academies(id) not null,
   account_id uuid references auth.users(id) on delete cascade not null,
@@ -309,3 +331,34 @@ language sql security invoker set search_path='' begin atomic
 end;
 revoke all on function public.dispatch_for_coach(),yata_private.dispatch_for_coach() from public,anon,authenticated;
 grant execute on function public.dispatch_for_coach(),yata_private.dispatch_for_coach() to authenticated;
+
+
+-- Check the installed objects before commit. Any failure rolls back the entire batch.
+do $validate$
+declare relation regclass; api regprocedure;
+begin
+  foreach relation in array array['yata_private.academy_members'::regclass,
+    'yata_private.academy_vehicles'::regclass,'yata_private.academy_dispatch'::regclass] loop
+    if not (select relrowsecurity from pg_class where oid=relation)
+      or has_table_privilege('anon',relation,'select,insert,update,delete')
+      or has_table_privilege('authenticated',relation,'select,insert,update,delete')
+    then raise exception 'UNSAFE_ACADEMY_TABLE_ACCESS'; end if;
+  end loop;
+  foreach api in array array['public.dispatch_schools()'::regprocedure,
+    'public.dispatch_week(uuid,date)'::regprocedure,'public.dispatch_for_coach()'::regprocedure,
+    'public.dispatch_member(uuid,uuid,text,uuid)'::regprocedure,
+    'public.dispatch_assign(uuid,uuid,integer,uuid,text)'::regprocedure,
+    'public.dispatch_vehicle(uuid,integer,text,text,integer,boolean,uuid)'::regprocedure] loop
+    if (select prosecdef from pg_proc where oid=api)
+      or has_function_privilege('anon',api,'execute')
+      or not has_function_privilege('authenticated',api,'execute')
+    then raise exception 'UNSAFE_ACADEMY_FUNCTION_ACCESS'; end if;
+  end loop;
+  if exists(select 1 from yata_private.academy_members)
+    or exists(select 1 from yata_private.academy_vehicles)
+    or exists(select 1 from yata_private.academy_dispatch)
+    then raise exception 'UNEXPECTED_INITIAL_DATA'; end if;
+end $validate$;
+
+notify pgrst, 'reload schema';
+commit;

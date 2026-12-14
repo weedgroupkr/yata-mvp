@@ -48,7 +48,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       else if (name === 'admin_academy_monthly') body = state.academy ? [{ id: state.academy.id, name: state.academy.name, total: 0, requested: 0, confirmed: 0, completed: 0, cancelled: 0, completed_amount: 0 }] : []
       else if (name === 'dispatch_schools') {
         if (state.notInstalled) { status=404; body={code:'PGRST202',message:'not installed'} }
-          else body = {admin: state.role==='admin', schools:state.desk || []}
+        else body = {admin: state.role==='admin', schools:state.desk || []}
       } else if (name === 'dispatch_week') {
         const school=state.desk?.find(a=>a.id===payload.school)
         if (!school) { status=403; body={message:'SCHOOL_ACCESS_DENIED'} }
@@ -119,6 +119,30 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     const partnerMail = new URL(await guest.getByRole('link', { name: '제휴 문의 메일 작성하기' }).getAttribute('href'))
     assert.equal(partnerMail.pathname, 'admin@weedgroupkr.com')
     assert.match(partnerMail.searchParams.get('subject'), /학원 제휴/)
+    const beforeDemo = guestState.calls.length
+    await guest.getByRole('link',{name:/차량 배정 체험하기/}).click()
+    await guest.waitForURL('**/partners/demo')
+    const practice = guest.getByLabel('나 교관 배차 차량',{exact:true})
+    const firstCar = practice.locator('option[value="1"]')
+    assert.equal(await firstCar.isDisabled(),true)
+    await practice.selectOption('2')
+    await guest.getByRole('button',{name:'저장',exact:true}).click()
+    await guest.getByRole('status').filter({hasText:'연수 2호를 배정했습니다.'}).waitFor()
+    await practice.selectOption('release')
+    await guest.getByRole('button',{name:'해제',exact:true}).click()
+    await guest.getByText('미배차',{exact:true}).waitFor()
+    await guest.getByRole('button',{name:'14시 20분'}).click()
+    assert.equal(await firstCar.isDisabled(),false)
+    await practice.selectOption('1')
+    await guest.getByRole('button',{name:'저장',exact:true}).click()
+    await guest.getByRole('status').filter({hasText:'연수 1호를 배정했습니다.'}).waitFor()
+    assert.equal(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    await guest.screenshot({path:'test-results/dispatch-practice.png',fullPage:true})
+    await guest.getByRole('button',{name:'처음부터',exact:true}).click()
+    await guest.getByText('미배차',{exact:true}).waitFor()
+    assert.equal(await firstCar.isDisabled(),true)
+    assert.equal(guestState.calls.slice(beforeDemo).filter(x=>x.name.startsWith('dispatch_')||x.method!=='GET').length,0)
+    console.log('PASS public dispatch practice without a session, data access or mutations')
     guestState.directory = []
     await guest.goto(origin)
     await guest.getByRole('link', { name: '원하는 지역과 일정 문의하기', exact: false }).waitFor()
