@@ -33,3 +33,24 @@ Intentional security-definer RPCs remain callable by authenticated users and mus
 `tests/database-booking-completion.sql` must also run as one complete BEGIN/ROLLBACK batch. It checks missing authentication, ownership, future and in-progress completion rejection, both overlap checks after rejection, post-end completion, duplicate clicks, prohibited backwards transitions, cancellation and rebooking. It uses a non-Korean session timezone to check the explicit Seoul conversion. All users and bookings are synthetic and rolled back.
 
 The dashboard disables completion until the scheduled end and refreshes its clock while open. The database remains authoritative if the browser clock is wrong or an RPC is called directly. `npm run check` covers the date helper's exact end boundary, timezone boundary and invalid schedules in addition to the existing checks.
+
+## 운영 DB 구조 조회와 CI 검증
+
+운영 DB 상태를 확인할 때는 [읽기 전용 점검 SQL](checks/yata-readonly.sql) 한 문장만 사용합니다. Supabase의 대상 프로젝트가 YATA인지 확인한 후 SQL Editor에서 실행하세요. 이 쿼리는 PostgreSQL 시스템 카탈로그만 조회합니다. 회원, 예약, 이메일, 연락처, 함수 본문을 출력하지 않습니다.
+
+| 결과 | 해석 |
+| --- | --- |
+| MISSING | 기대하는 테이블, 열, 함수, 트리거 또는 역할을 찾을 수 없습니다. 프로젝트와 마이그레이션 이력을 먼저 확인합니다. |
+| REVIEW | 역할별 권한, RLS 플래그, 트리거 연결, 권한 위임 함수의 검색 경로 또는 인덱스에 검토할 항목이 있습니다. |
+| OK | 해당 항목의 구조 검사를 통과했습니다. 개별 사용자의 실제 접근 범위와는 별도입니다. |
+
+RLS 활성화만으로 정책 내용이나 행별 접근이 검증되지는 않습니다. RPC는 이름과 실행 권한을 확인하며 인자 형식은 결과에 표시합니다. 여러 버전이 있는 함수, 부분 인덱스, 명시적으로 고정한 검색 경로도 검토 대상으로 나올 수 있습니다. 성능과 용도 확인 없이 권한이나 인덱스를 변경하지 마세요. 백업 보존 상태와 조직 권한은 프로젝트 관리 화면에서 별도로 확인합니다.
+
+### 격리된 PostgreSQL 검사
+
+GitHub의 Linux 검사에서 `npm test`는 [데이터베이스 검사](../tests/postgres-regressions.cjs)를 함께 실행합니다. Debian 또는 Ubuntu에서 PostgreSQL 15 이상이 설치돼 있으면 일반 사용자로 `node --test tests/postgres-regressions.cjs`를 실행할 수도 있습니다. 설치되지 않은 로컬 환경에서는 건너뛰며 GitHub Actions에서 실행 환경이 빠지면 검사에 실패합니다.
+
+- 테스트용 임시 클러스터를 새로 만들고 전용 파일 소켓만 사용합니다. 외부 DB 주소와 프로젝트 인증정보를 전달하지 않습니다.
+- [테스트용 최소 스키마](../tests/postgres/fixture.sql)는 저장소에 없는 초기 테이블과 Auth 기능 일부만 제공합니다. 운영 복구나 신규 DB 설치에 쓰지 않습니다.
+- 실제 마이그레이션 5개에 예약 상태 전환, 중복 시간, 학원 계약과 스냅숏 검사를 적용합니다. 두 별도 세션으로 같은 시간을 요청하고, 한 세션이 대기한 후 예약과 생성 이력이 한 건씩만 남는지 확인합니다.
+- 검사 SQL은 읽기 전용 트랜잭션에서 실행하고, 격리된 클러스터에서만 설정이 바뀌었을 때 경고가 발생하는지 확인합니다. 운영 DB의 전체 정책이나 백업을 검증하는 절차는 별도입니다.

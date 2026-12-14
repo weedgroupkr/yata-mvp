@@ -68,7 +68,11 @@ async function newSession(role) {
   pages.push(page)
   page.setDefaultTimeout(10000)
   await page.clock.setFixedTime(testNow)
-  page.on('pageerror', e => pageErrors.push(`${role} ${page.url()}: ${e.message}`))
+  page.on('pageerror', e => {
+    const where = new URL(page.url())
+    pageErrors.push(role + ' ' + where.pathname + where.hash + ': ' + e.message)
+    console.error('Browser exception', where.pathname, (e.stack || e.message).split('\n').slice(0, 7).join('\n'))
+  })
   page.on('dialog', dialog => dialog.accept())
   const user = { id: ids[role], email: `${role}@example.invalid`, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: testNow.toISOString() }
   const exp = Math.floor(Date.parse('2031-01-01T00:00:00Z') / 1000)
@@ -265,6 +269,20 @@ async function screenshot(page, name) {
   assert.equal(await teacher.getByRole('navigation', { name: '모바일 메뉴' }).getByRole('link', { name: '교관센터' }).getAttribute('aria-current'), 'page')
   await teacher.getByRole('navigation', { name: '교관센터 바로가기' }).getByRole('link', { name: '예약 관리', exact: false }).click()
   assert.equal(new URL(teacher.url()).hash, '#instructor-bookings')
+  // Preserve the anchor and the authenticated session on repeated full navigations.
+  // Record every browser exception even when React automatically recovers.
+  const passes = 32
+  const originalErrors = pageErrors.length
+  for (let cycle = 1; cycle <= passes; cycle++) {
+    await teacher.reload()
+    await teacher.getByRole('heading', { name: '테스트 교관 교관 대시보드' }).waitFor()
+    await teacher.locator('.scheduleRow').first().waitFor()
+    assert.equal(new URL(teacher.url()).hash, '#instructor-bookings')
+    assert.equal(await teacher.locator('.availabilitySlot').count(), 2)
+  }
+  console.log('Instructor dashboard reloads:', passes, 'browser errors:', pageErrors.length - originalErrors)
+  assert.deepEqual(pageErrors, [])
+  console.log('PASS signed-in dashboard repeated reload and booking anchor')
   // Multiple dates × times, duplicate/conflict exclusions, and failed batch recovery.
   await teacher.getByRole('button', { name: '10:00 시작', exact: true }).click()
   await teacher.getByRole('button', { name: '12:00 시작', exact: true }).click()
