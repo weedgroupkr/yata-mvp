@@ -1,4 +1,4 @@
--- YATA schema audit, one read-only statement. No application rows or RPCs are read.
+-- YATA schema audit for PostgreSQL 15+, one read-only statement. No application rows or RPCs are read.
 -- Run with the project owner's SQL Editor. Interpret REVIEW manually. A GRANT alone
 -- does not imply row access, and an enabled RLS flag does not prove policy correctness.
 with
@@ -11,10 +11,18 @@ expected(schema_name, table_name) as (
     ('yata_private','booking_events'),('yata_private','partner_academies'),
     ('yata_private','instructor_academies'),('yata_private','booking_academies')
 ),
+-- Keep missing baseline tables visible and include newer application tables.
+scope as (
+  select schema_name, table_name from expected
+  union
+  select n.nspname::text, c.relname::text
+  from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace
+  where n.nspname in ('public','yata_private') and c.relkind in ('r','p')
+),
 relations as (
-  select e.*, n.oid as namespace_id, c.oid as relid, c.relrowsecurity as rls,
+  select e.*, c.oid as relid, c.relrowsecurity as rls,
          e.schema_name || '.' || e.table_name as label
-  from expected e
+  from scope e
   left join pg_catalog.pg_namespace n on n.nspname=e.schema_name
   left join pg_catalog.pg_class c on c.relnamespace=n.oid and c.relname=e.table_name
     and c.relkind in ('r','p')
@@ -34,15 +42,43 @@ expected_rpc(name, anon_allowed) as (
     ('get_booking_academy',true)
 ),
 rpc as (
-  select e.*, p.oid as proc_id, p.prosecdef, p.proconfig, count(p.oid) over(partition by e.name) as versions
+  select e.*, p.oid as proc_id, count(p.oid) over(partition by e.name) as versions
   from expected_rpc e left join pg_catalog.pg_proc p on p.proname=e.name
     and p.pronamespace=pg_catalog.to_regnamespace('public') and p.prokind='f'
+),
+definers as (
+  select p.oid as proc_id, p.proname as name,
+         p.proname || '(' || pg_catalog.oidvectortypes(p.proargtypes) || ')' as signature,
+         (select setting from unnest(p.proconfig) as opt(setting)
+          where setting like 'search_path=%' limit 1) as path_setting
+  from pg_catalog.pg_proc p
+  where p.pronamespace=pg_catalog.to_regnamespace('public') and p.prokind='f' and p.prosecdef
 ),
 expected_trigger(table_name, trigger_name, fn) as (
   values ('bookings','bookings_record_event','record_booking_event'),
          ('bookings','booking_academy_snapshot','snapshot_booking_academy'),
          ('instructors','instructors_sync_service_regions','sync_profile_service_regions'),
          ('instructor_availability','availability_validate_public_write','validate_public_availability')
+),
+usable_indexes as (
+  select r.label, ic.relname as index_name, ic.relam, i.indexrelid, i.indrelid,
+         i.indkey, i.indnkeyatts, i.indcollation, i.indclass, i.indoption,
+         i.indisunique, i.indnullsnotdistinct, i.indimmediate,
+         pg_catalog.pg_get_expr(i.indpred,i.indrelid) as predicate,
+         pg_catalog.pg_get_expr(i.indexprs,i.indrelid) as expressions
+  from relations r join pg_catalog.pg_index i on i.indrelid=r.relid
+  join pg_catalog.pg_class ic on ic.oid=i.indexrelid
+  where i.indisvalid and i.indisready and i.indislive
+),
+fk_coverage as (
+  select fk.oid, r.label || ' / ' || fk.conname as target,
+         bool_or(i.indexrelid is not null and i.predicate is null) as has_full,
+         bool_or(i.predicate is not null) as has_partial
+  from pg_catalog.pg_constraint fk join relations r on r.relid=fk.conrelid
+  left join usable_indexes i on i.indrelid=fk.conrelid
+    and i.indnkeyatts>=cardinality(fk.conkey)
+    and fk.conkey <@ (i.indkey::smallint[])[0:cardinality(fk.conkey)-1]
+  where fk.contype='f' group by fk.oid, r.label, fk.conname
 ),
 checks(category, target, result, note) as (
   select 'roles', 'anon / authenticated',
@@ -60,12 +96,12 @@ checks(category, target, result, note) as (
         then 'REVIEW' else 'OK' end, '클라이언트의 비공개 스키마 사용 권한 확인'
   from clients c
   union all
-  select 'protected_columns', c.rolname || ' / ' || r.label || '.' || a.attname,
+  select 'protected_columns', c.rolname || ' / ' || r.label || '.' || x.col,
     case when a.attnum is null then 'MISSING'
          when pg_catalog.has_column_privilege(c.role_id,r.relid,a.attnum,'UPDATE')
          then 'REVIEW' else 'OK' end, '직접 수정 권한 확인'
   from (values ('profiles','role'),('instructors','active'),('instructors','insurance_verified')) as x(tbl,col)
-    join relations r on r.table_name=x.tbl cross join clients c
+    join relations r on r.schema_name='public' and r.table_name=x.tbl cross join clients c
     left join pg_catalog.pg_attribute a on a.attrelid=r.relid and a.attname=x.col and not a.attisdropped
   union all
   select 'direct_grants', c.rolname || ' / ' || r.label,
@@ -92,30 +128,45 @@ checks(category, target, result, note) as (
          else '로그인 호출 및 비로그인 제한' end
   from rpc left join pg_catalog.pg_proc p on p.oid=rpc.proc_id
   union all
-  select 'definer_path', name, case when exists(
-    select 1 from unnest(rpc.proconfig) as opt(setting)
-    where setting like 'search_path=%' and btrim(split_part(setting,'=',2), ' "')=''
-  ) then 'OK' else 'REVIEW' end, '권한 위임 함수의 빈 search_path 설정 확인'
-  from rpc where rpc.prosecdef
+  select 'definer_path', signature,
+    case when path_setting in ('search_path=""','search_path=') then 'OK' else 'REVIEW' end,
+    case when path_setting is null then '함수별 검색 경로 설정 없음'
+         when path_setting in ('search_path=""','search_path=') then '빈 검색 경로 고정'
+         else '빈 값이 아닌 검색 경로 고정 · 참조 스키마와 쓰기 권한 확인' end
+  from definers
+  union all
+  select 'extra_anon_definer', d.signature, 'REVIEW', '기준 목록 밖의 비로그인 호출 가능 함수 · 공개 목적 확인'
+  from definers d join clients c on c.rolname='anon'
+  where not exists (select 1 from expected_rpc e where e.name=d.name)
+    and pg_catalog.has_function_privilege(c.role_id,d.proc_id,'EXECUTE')
   union all
   select 'trigger', e.trigger_name,
     case when t.oid is null then 'MISSING'
          when t.tgenabled in ('O','A') and p.proname=e.fn and n.nspname='yata_private'
            then 'OK' else 'REVIEW' end, '트리거 활성화 및 연결된 함수 확인'
-  from expected_trigger e join relations r on r.table_name=e.table_name
+  from expected_trigger e join relations r on r.schema_name='public' and r.table_name=e.table_name
   left join pg_catalog.pg_trigger t on t.tgrelid=r.relid and t.tgname=e.trigger_name and not t.tgisinternal
   left join pg_catalog.pg_proc p on p.oid=t.tgfoid
   left join pg_catalog.pg_namespace n on n.oid=p.pronamespace
   union all
-  select 'foreign_key_index', r.label || ' / ' || fk.conname,
-    case when exists (
-      select 1 from pg_catalog.pg_index i
-      where i.indrelid=fk.conrelid and i.indisvalid and i.indisready and i.indpred is null
-        and i.indnkeyatts>=cardinality(fk.conkey)
-        and fk.conkey <@ (i.indkey::smallint[])[0:cardinality(fk.conkey)-1]
-    ) then 'OK' else 'REVIEW' end, '외래 키 열을 앞부분에 모두 포함하는 유효한 일반 인덱스 확인'
-  from pg_catalog.pg_constraint fk join relations r on r.relid=fk.conrelid
-  where fk.contype='f'
+  select case when not has_full and has_partial then 'foreign_key_partial_index' else 'foreign_key_index' end,
+    target, case when has_full then 'OK' else 'REVIEW' end,
+    case when has_full then '외래 키 선두 열과 일치하는 일반 인덱스'
+         when has_partial then '부분 인덱스만 일치 · 조건 밖의 행과 실제 조회 패턴 확인'
+         else '외래 키 선두 열과 일치하는 인덱스 없음' end
+  from fk_coverage
+  union all
+  -- A matching key is a review signal. Index dependencies and usage still matter.
+  select 'duplicate_index', a.label || ' / ' || a.index_name || ' + ' || b.index_name,
+    'REVIEW', '인덱스 키와 조건 일치 · 제약 연결, 사용 현황, 유지 목적 확인'
+  from usable_indexes a join usable_indexes b
+    on a.indrelid=b.indrelid and a.indexrelid<b.indexrelid
+   and a.relam=b.relam and a.indkey=b.indkey and a.indnkeyatts=b.indnkeyatts
+   and a.indcollation=b.indcollation and a.indclass=b.indclass and a.indoption=b.indoption
+   and a.indisunique=b.indisunique and a.indnullsnotdistinct=b.indnullsnotdistinct
+   and a.indimmediate=b.indimmediate
+   and a.predicate is not distinct from b.predicate
+   and a.expressions is not distinct from b.expressions
 )
 select result, category, target, note from checks
 order by case result when 'MISSING' then 0 when 'REVIEW' then 1 else 2 end, category, target;

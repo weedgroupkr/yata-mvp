@@ -96,6 +96,49 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
       assert.equal(report(), before)
     })
 
+    await t.test('audit distinguishes partial, duplicate and covering indexes on newly added tables', () => {
+      const changed = sql([
+        'begin;',
+        'create table yata_private.bookings(id int);',
+        'create table yata_private.profiles(id int);',
+        'create table yata_private.fixture_extra(id int, owner_id uuid references auth.users(id), active boolean);',
+        'grant select on yata_private.fixture_extra to anon;',
+        'create unique index fx_one on yata_private.fixture_extra(owner_id) where active;',
+        'create unique index fx_two on yata_private.fixture_extra(owner_id) where active;',
+        'create unique index fx_other on yata_private.fixture_extra(owner_id) where not active;',
+        'create index fx_nonunique on yata_private.fixture_extra(owner_id) where active;',
+        'create index fx_included on yata_private.fixture_extra(id) include (owner_id);',
+        'create index fx_full_and_partial on public.bookings(learner_id) where status is not null;',
+        audit + ';', 'rollback;',
+      ].join('\n'))
+      assert.doesNotMatch(changed, /MISSING\|trigger\|bookings_record_event\|/)
+      assert.doesNotMatch(changed, /protected_columns\|.*yata_private\.profiles/)
+      assert.match(changed, /REVIEW\|rls\|yata_private\.fixture_extra\|/)
+      assert.match(changed, /REVIEW\|direct_grants\|anon \/ yata_private\.fixture_extra\|/)
+      assert.match(changed, /REVIEW\|foreign_key_partial_index\|yata_private\.fixture_extra \/ fixture_extra_owner_id_fkey\|/)
+      assert.match(changed, /OK\|foreign_key_index\|public\.bookings \/ bookings_learner_id_fkey\|/)
+      assert.doesNotMatch(changed, /foreign_key_partial_index\|public\.bookings \/ bookings_learner_id_fkey/)
+      const duplicates = changed.split('\n').filter(s => s.includes('duplicate_index|yata_private.fixture_extra /'))
+      assert.equal(duplicates.length, 1)
+      assert.match(duplicates[0], /^REVIEW\|duplicate_index\|yata_private\.fixture_extra \/ (fx_one \+ fx_two|fx_two \+ fx_one)\|/)
+      assert.equal(sql("select to_regclass('yata_private.fixture_extra') is null"), 't')
+    })
+
+    await t.test('audit reports additional definer routines without invoking them', () => {
+      const changed = sql([
+        'begin;',
+        'create function public.fixture_hidden() returns int language sql security definer as $$select 1$$;',
+        'create function public.fixture_visible() returns int language sql security definer set search_path=public as $$select 1$$;',
+        'grant execute on function public.fixture_visible() to anon;',
+        audit + ';', 'rollback;',
+      ].join('\n'))
+      assert.match(changed, /REVIEW\|definer_path\|fixture_hidden\(\)\|함수별 검색 경로 설정 없음/)
+      assert.match(changed, /REVIEW\|definer_path\|fixture_visible\(\)\|빈 값이 아닌 검색 경로 고정/)
+      assert.match(changed, /REVIEW\|extra_anon_definer\|fixture_visible\(\)\|/)
+      assert.doesNotMatch(changed, /extra_anon_definer\|fixture_hidden/)
+      assert.equal(sql("select to_regprocedure('public.fixture_visible()') is null"), 't')
+    })
+
     await t.test('concurrent requests for the same teacher and time create only one booking and event', async () => {
       const coach = '10000000-0000-4000-8000-000000000001'
       const teacher = '10000000-0000-4000-8000-000000000002'
