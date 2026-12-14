@@ -166,6 +166,11 @@ async function screenshot(page, name) {
   browser = await chromium.launch({ executablePath: process.env.YATA_CHROMIUM_PATH || undefined, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
   const learner = await newSession('learner')
   await learner.goto(origin + '/login?next=%2F%5Cevil.test')
+  const supportEmail = 'admin@weedgroupkr.com'
+  const supportLink = learner.locator('footer').getByRole('link', { name: supportEmail, exact: true })
+  const contact = new URL(await supportLink.getAttribute('href'))
+  assert.equal(contact.protocol, 'mailto:')
+  assert.equal(contact.pathname, supportEmail)
   assert.equal(await learner.getByRole('link', { name: '회원가입', exact: true }).getAttribute('href'), '/signup')
   await learner.getByRole('link', { name: '비밀번호를 잊으셨나요?' }).waitFor()
   console.log('PASS safe login return path and recovery link')
@@ -376,6 +381,7 @@ async function screenshot(page, name) {
   const mailto = await admin.getByRole('link', { name: '메일 초안 열기' }).first().getAttribute('href')
   assert.ok(mailto.startsWith('mailto:learner%40example.invalid?'))
   assert.ok(decodeURIComponent(mailto).includes(booking.id))
+  assert.ok(new URL(mailto).searchParams.get('body').includes('문의: ' + supportEmail))
   staleContact = true
   await admin.getByRole('button', { name: '안내한 뒤 기록하기' }).first().click()
   await admin.getByRole('alert').getByText('안내 도중 예약 상태가 변경되었습니다.', { exact: false }).waitFor()
