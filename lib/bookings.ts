@@ -1,3 +1,5 @@
+import { SUPPORT_EMAIL } from './support'
+
 export type BookingStatus = 'requested' | 'confirmed' | 'completed' | 'cancelled'
 export const bookingStatusLabels: Record<BookingStatus, string> = {
   requested: '예약 요청', confirmed: '예약 확정', completed: '수업 완료', cancelled: '예약 취소',
@@ -24,7 +26,7 @@ export function bookingNoticeMailto(email: string | null, booking: {
     booking.status === 'cancelled' ? '예약이 취소되었습니다. 이미 결제한 금액은 결제한 학원에 환불 절차를 확인해주세요.' :
     '수업이 완료 처리되었습니다. 내 예약에서 수업 기록과 후기 작성 여부를 확인할 수 있습니다.', '',
     '예약 확인: https://yata-mvp-gules.vercel.app/bookings',
-    '문의: ssk04058@gmail.com',
+    `문의: ${SUPPORT_EMAIL}`,
   ].join('\n')
   return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 }
