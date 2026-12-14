@@ -23,6 +23,11 @@ begin
     (instructor,(now() at time zone 'Asia/Seoul')::date+2,'10:00',true),
     (instructor,(now() at time zone 'Asia/Seoul')::date+2,'11:00',true),
     (other_instructor,(now() at time zone 'Asia/Seoul')::date+2,'10:00',true);
+  insert into yata_private.partner_academies(name,mou_signed_on,registration_checked,insurance_checked,status)
+    values ('Completion fixture',current_date-5,true,true,'active');
+  insert into yata_private.instructor_academies(instructor_id,academy_id)
+    select t.id,a.id from (values (instructor),(other_instructor)) t(id)
+    cross join yata_private.partner_academies a where a.name='Completion fixture';
   -- Historical/in-progress fixtures cannot be created through the future-only booking API.
   insert into public.bookings(learner_id,instructor_id,lesson_type,lesson_date,start_time,duration_minutes,pickup_text,amount,status)
     values(learner,instructor,'주차',start_at::date,to_char(start_at,'HH24:MI'),120,'Test pickup',90000,'confirmed') returning id into ongoing;

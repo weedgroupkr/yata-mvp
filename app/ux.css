@@ -123,3 +123,29 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   .instructorDetail .muted { overflow-wrap: anywhere; }
   .instructorDetail .bookingCta { padding: 18px; }
 }
+
+/* Keep white text readable on action buttons, including hover. */
+.primaryBtn, .primarySmall { background: #c4380c; color: white; }
+.primaryBtn:hover:not(:disabled), .primarySmall:hover { background: #a9300b; }
+.inlineInquiry, .partnerLink, .partnerPage .supportLinks a {
+  color: #a8320b; text-decoration: underline; text-underline-offset: .25em; font-weight: 750;
+}
+.lessonHelp, .partnerPage, .skillChoices { word-break: keep-all; overflow-wrap: anywhere; }
+.lessonHelp { padding: clamp(18px, 3vw, 30px); border: 1px solid #f3dfd2; border-radius: 20px; background: #fff8f3; }
+.lessonHelp h3 { color: #24201e; font-size: 1.2rem; margin: 0; }
+.lessonHelp p, .partnerPage p { color: #525252; line-height: 1.7; margin: 9px 0 16px; }
+.lessonHelp > div, .partnerPage .supportLinks { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+.lessonHelp a, .partnerPage a { display: inline-flex; align-items: center; min-height: 44px; }
+.partnerPage { max-width: 990px; display: grid; gap: 34px; }
+.partnerPage header { background: #fff6ee; padding: clamp(20px, 5vw, 52px); border-radius: 24px; }
+.partnerPage h1 { font-size: clamp(1.65rem, 4.1vw, 2.8rem); margin: 13px 0 18px; letter-spacing: -.05em; }
+.partnerPage header > p { max-width: 550px; }
+.partnerPage header .helper { font-size: .875rem; margin-bottom: 0; }
+.partnerPage ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+.partnerPage li { background: #f6f7f7; border-radius: 18px; padding: 22px; }
+.partnerPage li svg { color: #b8350a; }
+.partnerPage li h3 { margin: 18px 0 0; }
+.partnerPage li p { margin-bottom: 0; }
+.skillChoices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,195px),1fr)); gap: 16px; }
+.skillChoices select { display: block; width: 100%; min-height: 46px; padding: 10px; border: 1px solid #bcbcbc; border-radius: 10px; background: #fff; font-size: 16px; margin-top: 5px; }
+@media(max-width: 720px) { .partnerPage ol { grid-template-columns: 1fr; } }

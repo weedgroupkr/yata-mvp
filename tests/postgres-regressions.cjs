@@ -16,6 +16,7 @@ const migrations = [
   '20260927005134_booking_operations_history.sql',
   '20260928071903_sync_profile_regions_and_protect_lesson_writes.sql',
   '20260930132307_partner_academy_operations.sql',
+  '20261214092113_verified_academy_and_assessment.sql',
 ]
 
 function binaries() {
@@ -59,17 +60,17 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
     assert.equal(sql("select current_setting('data_directory')"), cluster)
     assert.equal(sql("select current_setting('listen_addresses')"), '')
     assert.equal(sql("select current_setting('plpgsql.check_asserts')"), 'on')
-    t.diagnostic(sql('show server_version') + ' · private socket · 5 migrations')
+    t.diagnostic(sql('show server_version') + ' · private socket · 6 migrations')
     sql(["set yata.fixture = 'isolated';", 'begin;', source('tests/postgres/fixture.sql'),
       ...migrations.map(name => source('supabase/migrations/' + name)),
       source('tests/postgres/after-migrations.sql'), 'commit;'].join('\n'))
 
-    for (const file of ['database-booking-completion.sql', 'database-academy-operations.sql']) {
+    for (const file of ['database-booking-completion.sql', 'database-academy-operations.sql', 'database-verified-lessons.sql']) {
       await t.test(file, () => {
         const batch = source('tests/' + file)
         assert.match(batch, /^\s*BEGIN;/i)
         assert.match(batch, /ROLLBACK;\s*$/i)
-        sql(batch)
+        sql("set yata.fixture = 'isolated';\n" + batch)
         assert.equal(sql('select count(*) from auth.users'), '0')
         assert.equal(sql('select count(*) from public.bookings'), '0')
       })
@@ -153,8 +154,10 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
       const day = "(now() at time zone 'Asia/Seoul')::date + 2"
       sql([
         "insert into auth.users(id) values ('" + coach + "'),('" + first + "'),('" + second + "');",
-        "insert into public.instructors(id,user_id,area,active,insurance_verified,dual_brake,licenses,base_price_2h)",
-        "values ('" + teacher + "','" + coach + "','서울 강남',true,true,true,array['2종 보통'],90000);",
+        "insert into public.instructors(id,user_id,area,active,insurance_verified,dual_brake,licenses,specialties,base_price_2h)",
+        "values ('" + teacher + "','" + coach + "','서울 강남',true,true,true,array['2종 보통'],array['주차'],90000);",
+        "insert into yata_private.partner_academies(name,mou_signed_on,registration_checked,insurance_checked,status) values ('Concurrency fixture',current_date-1,true,true,'active');",
+        "insert into yata_private.instructor_academies(instructor_id,academy_id) select '" + teacher + "', id from yata_private.partner_academies;",
         "insert into public.instructor_availability(instructor_id,lesson_date,start_time,is_available)",
         "values ('" + teacher + "'," + day + ",'10:00',true);",
       ].join('\n'))

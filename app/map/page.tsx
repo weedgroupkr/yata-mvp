@@ -3,14 +3,15 @@
 import Script from 'next/script'
 import Link from 'next/link'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { EmptyLessons } from '@/components/empty-lessons'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { LocateFixed, MapPin, Search, ShieldCheck } from 'lucide-react'
 import { LocationLink } from '@/components/location-link'
 import { supabase } from '@/lib/supabase'
 import { lessonTypes, matchingSpecialties } from '@/lib/data'
 import { canRequest, isFutureSlot, formatLessonDay } from '@/lib/booking-time'
 import { readPages, fetchSlots } from '@/lib/catalog'
-import { readLocation } from '@/lib/location-draft'
+import { forgetLocation, readLocation } from '@/lib/location-draft'
 import { matchesServiceRegion } from '@/lib/regions'
 
 declare global{interface Window{kakao:any}}
@@ -23,6 +24,7 @@ const KAKAO_KEY=process.env.NEXT_PUBLIC_KAKAO_JS_KEY,DEFAULT_CENTER={lat:37.4979
 
 function MapContent() {
   const params = useSearchParams()
+  const router = useRouter()
   const draft = params.get('draft') || ''
   const initialQ = params.get('q') || ''
   const initialPurpose = params.get('purpose') || ''
@@ -232,6 +234,17 @@ function MapContent() {
     runSearch(keyword.trim())
   }, [mapState, initialQ, initialPurpose, draft])
 
+  function resetSearch() {
+    typed.current = true
+    forgetLocation(draft)
+    setQuery('')
+    setPurpose('')
+    setSelectedDay('')
+    setOnlyAvailable(false)
+    runSearch('')
+    if (params.size) router.replace('/map', { scroll: false })
+  }
+
   function editQuery(value: string) {
     typed.current = true
     setQuery(value)
@@ -249,7 +262,7 @@ function MapContent() {
       src={'https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + KAKAO_KEY + '&autoload=false&libraries=services'}
       strategy="afterInteractive" onReady={() => setSdkReady(true)} onError={() => setMapState('error')}/>}
     <div className="pageTitle mapTitle"><h1>내 주변 교관 찾기</h1>
-      <Link href="/instructors" className="catalogMapLink">전체 교관 보기</Link>
+      <Link href="/instructors" className="catalogMapLink">목록으로 보기</Link>
     </div>
     <form className="yataMapSearch" onSubmit={e => { e.preventDefault(); runSearch(query.trim()) }}>
       <Search size={19}/>
@@ -333,9 +346,8 @@ function MapContent() {
             </LocationLink>
           })}
           {!dataLoading && !dataError && !searching && !searchFailed && inArea.length === 0 &&
-            <div className="yataMapMessage">조건에 맞는 등록 교관이 없습니다. 지역이나 연수 목적을 변경해 보세요.
-              <button type="button" className="ghostBtn" onClick={() => { setQuery(''); setPurpose(''); setSelectedDay(''); setOnlyAvailable(false); runSearch('') }}>전체 교관 보기</button>
-            </div>}
+            <EmptyLessons map filtered={instructors.length > 0}
+              reset={query || purpose || draft || onlyAvailable || selectedDay ? resetSearch : undefined}/>}
         </div>
       </section>
       {!local && <section className="yataMapCanvasWrap">

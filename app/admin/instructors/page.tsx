@@ -62,12 +62,22 @@ export default function AdminInstructorsPage() {
     void load()
     return () => { request.current?.abort(); request.current = null }
   }, [load])
-  async function review(i: Instructor, insurance: boolean, publish: boolean) {
+  async function review(i: Instructor, insurance: boolean | null, publish: boolean) {
     if (busy) return
     setBusy(i.id); setError('')
     try {
       const { error } = await supabase.rpc('admin_review_instructor', { target_instructor_id:i.id, verified_insurance:insurance, publish })
-      if (error) throw error
+      if (error) {
+        if (error.message.includes('ACADEMY_UNAVAILABLE')) {
+          setError('운영 중인 제휴 학원에 소속된 교관만 공개할 수 있습니다. 학원 연결과 제휴 기간을 확인해주세요.')
+          return
+        }
+        if (error.message.includes('INSTRUCTOR_NOT_BOOKABLE')) {
+          setError('교관의 보험, 자격, 연수 분야, 보조브레이크와 기본요금을 다시 확인해주세요.')
+          return
+        }
+        throw error
+      }
       await load()
     } catch { setError('상태 변경 결과를 확인하지 못했습니다. 목록을 다시 확인해주세요.') }
     finally { setBusy(null) }
@@ -77,7 +87,7 @@ export default function AdminInstructorsPage() {
   return <main className="container section pageTop">
     <div className="pageTitle"><span>YA TA ADMIN</span><h1>교관 승인 관리</h1>
       <Link className="ghostBtn" href="/admin/bookings">예약 운영 관리</Link>
-      <Link className="ghostBtn" href="/admin/academies">제휴 학원·소속 교관 관리</Link><p>등록 정보와 제출 자료를 별도로 확인한 뒤 보험 확인 및 공개 여부를 결정하세요.</p>
+      <Link className="ghostBtn" href="/admin/academies">제휴 학원·소속 교관 관리</Link><p>비공개로 전환해도 보험 확인 기록은 유지됩니다. 학원 소속과 기본요금을 확인한 뒤 공개 여부를 결정하세요.</p>
       <button disabled={loading || !!busy} onClick={() => void load()}>{loading ? '확인 중...' : '목록 새로고침'}</button>
     </div>
     {error && <p role="alert" className="bookingError">{error}</p>}
@@ -97,15 +107,18 @@ export default function AdminInstructorsPage() {
       {items.map(i => {
         const ready = i.insurance_verified && i.dual_brake && i.licenses.length > 0
         return <section className="panel" key={i.id}>
-          <div className="panelHead"><div><h3>{i.name}</h3><p>{i.area} · {i.vehicle}</p></div><strong>{i.active ? '공개 중' : ready ? '공개 가능' : '검토 필요'}</strong></div>
+          <div className="panelHead"><div><h3>{i.name}</h3><p>{i.area} · {i.vehicle}</p></div><strong>{i.active ? '공개 중' : ready ? '학원·요금 확인 필요' : '검토 필요'}</strong></div>
           {counts && i.active && <p className="scheduleCount">
             {counts.has(i.id) ? '향후 공개 일정 ' + counts.get(i.id) + '개' : '향후 공개 일정 없음 · 교관에게 시간 등록을 요청해주세요.'}
           </p>}
           <p>자격 등록: {i.licenses.length ? i.licenses.join(', ') : '없음'}<br/>전문 분야: {i.specialties.length ? i.specialties.join(', ') : '없음'}<br/>보조브레이크 등록: {i.dual_brake ? '예' : '아니오'}<br/>보험 운영 확인: {i.insurance_verified ? '완료' : '미확인'}</p>
           <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-            <button disabled={!!busy} onClick={() => void review(i, true, i.active)}>보험 확인 완료</button>
-            <button disabled={!!busy || !ready} className="primaryBtn" onClick={() => void review(i, true, true)}>확인 후 공개</button>
-            <button disabled={!!busy} onClick={() => void review(i, false, false)}>보류·비공개</button>
+            <button disabled={!!busy || i.insurance_verified || i.active} onClick={() => void review(i, true, false)}>보험 확인 완료</button>
+            <button disabled={!!busy || !ready || i.active} className="primaryBtn" onClick={() => void review(i, true, true)}>확인 후 공개</button>
+            <button disabled={!!busy || !i.active} onClick={() => void review(i, null, false)}>비공개로 전환</button>
+            <button disabled={!!busy || !i.insurance_verified} onClick={() => {
+              if (window.confirm(i.name + ' 교관의 보험 확인을 취소하고 비공개로 전환할까요?')) void review(i, false, false)
+            }}>보험 확인 취소</button>
           </div>
         </section>
       })}

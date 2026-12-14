@@ -60,12 +60,12 @@ create table yata_private.instructor_credentials(
   instructor_id uuid primary key,owner_id uuid,license_number text,updated_at timestamptz
 );
 create table public.lesson_logs(
-  id uuid primary key, booking_id uuid references public.bookings(id),
+  id uuid primary key default gen_random_uuid(), booking_id uuid references public.bookings(id),
   learner_id uuid references auth.users(id), instructor_id uuid references public.instructors(id),
   minutes integer, instructor_note text, next_goal text, created_at timestamptz default now()
 );
 create table public.skill_progress(
-  id uuid primary key, lesson_log_id uuid references public.lesson_logs(id),
+  id uuid primary key default gen_random_uuid(), lesson_log_id uuid references public.lesson_logs(id),
   skill_key text, score integer, note text
 );
 create table public.reviews(id uuid primary key);

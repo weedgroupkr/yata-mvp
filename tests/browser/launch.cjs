@@ -20,6 +20,7 @@ const slots = [
   { id: 'future-1', lesson_date: tomorrow, start_time: '10:00', instructor_id: teacherId },
   { id: 'future-2', lesson_date: tomorrow, start_time: '12:00', instructor_id: teacherId },
 ]
+let anotherReview = false, linked = academyMode === 'partner'
 let browser, server, booking = null, log = null, history = [], contact = {}, eventId = 0
 let serviceRegions = [{ instructor_id: teacherId, region_name: '서울 강남' }]
 let failMap = false, failBookings = false, staleContact = false, savePayload, bookingPayload, slotPayload, failSlotSave = false, failTransition = false, failLearnerCancel = false
@@ -91,7 +92,7 @@ async function newSession(role) {
     if (role === 'admin' && rpc === 'get_booking_academy') adminProviderReads++
     if (path.endsWith('/auth/v1/token')) body = { access_token: token, refresh_token: `fixture-${role}`, token_type: 'bearer', expires_in: exp - Math.floor(testNow.getTime()/1000), expires_at: exp, user }
     else if (path.endsWith('/auth/v1/user')) body = user
-    else if (rpc === 'get_booking_academy') body = academyMode === 'ordinary' ? null : { name: '테스트 수업 제공 학원', address: '서울 강남구', public_phone: '02-000-0000', refund_policy: '테스트 환불 안내', booking_allowed: true, snapshot: !!req.postDataJSON().p_booking_id }
+    else if (rpc === 'get_booking_academy') body = !linked ? null : { name: '테스트 수업 제공 학원', address: '서울 강남구', public_phone: '02-000-0000', refund_policy: '테스트 환불 안내', booking_allowed: true, snapshot: !!req.postDataJSON().p_booking_id }
     else if (rpc === 'is_admin') body = role === 'admin'
     else if (rpc === 'yata_get_my_credential') body = 'PRIVATE-TEST-CREDENTIAL'
     else if (rpc === 'yata_save_my_instructor') { savePayload = req.postDataJSON(); Object.assign(instructor, savePayload.profile_data); serviceRegions = instructor.area.split(', ').map(region_name => ({ instructor_id: teacherId, region_name })); body = null }
@@ -138,7 +139,9 @@ async function newSession(role) {
     }
     else if (path.endsWith('/bookings')) {
       if (failBookings) { status = 503; body = { message: 'fixture unavailable' } }
-      else body = url.searchParams.has('id') ? booking : booking ? [booking] : []
+      else body = url.searchParams.has('id') ? booking : booking ? anotherReview
+        ? [booking, { ...booking, id: '33333333-3333-4333-8333-333333333332', instructor: { ...instructor, name: '두번째' }, reviews: [] }]
+        : [booking] : []
     } else if (path.endsWith('/lesson_logs')) body = url.searchParams.has('booking_id') ? log : log ? [log] : []
     else if (path.endsWith('/instructor_service_regions')) body = serviceRegions
     else { pageErrors.push(`Unexpected mocked request: ${path}`); status = 500; body = { message: 'Unexpected fixture request' } }
@@ -228,10 +231,15 @@ async function screenshot(page, name) {
   assert.equal(await learner.locator('.yataMapSelected').count(), 0)
   console.log('PASS failed region search clears old results and empty query restores all regions')
   await learner.locator('.yataMapCard').filter({ hasText: '테스트 교관' }).click()
-  await learner.getByRole('region', { name: '수업 제공 학원' }).getByText(academyMode === 'ordinary' ? '연결된 제휴 학원 정보가 없습니다.' : '테스트 수업 제공 학원', { exact: false }).waitFor()
+  await learner.getByRole('region', { name: '수업 제공 학원' }).getByText(!linked ? '연결된 제휴 학원 정보가 없습니다.' : '테스트 수업 제공 학원', { exact: false }).waitFor()
+  if (!linked) {
+    assert.equal(await learner.getByRole('link', { name: '이 교관에게 예약 요청' }).count(), 0)
+    linked = true
+    await learner.reload()
+  }
   await learner.getByRole('link', { name: '이 교관에게 예약 요청' }).click()
   await learner.getByRole('button', { name: '예약 요청하기' }).waitFor()
-  await learner.getByRole('region', { name: '수업 제공 학원' }).getByText(academyMode === 'ordinary' ? '연결된 제휴 학원 정보가 없습니다.' : '테스트 수업 제공 학원', { exact: false }).waitFor()
+  await learner.getByRole('region', { name: '수업 제공 학원' }).getByText(!linked ? '연결된 제휴 학원 정보가 없습니다.' : '테스트 수업 제공 학원', { exact: false }).waitFor()
   assert.equal(await learner.getByRole('button', { name: '예약 요청하기' }).isEnabled(), true)
   console.log(`PASS ${academyMode} instructor detail, academy display and booking readiness`)
   assert.deepEqual(await learner.getByLabel('가능 시간').locator('option').allTextContents(), ['10:00', '12:00'])
@@ -363,7 +371,7 @@ async function screenshot(page, name) {
   assert.equal(booking.status, 'cancelled')
   await learner.reload()
   await learner.locator('.bookingRow .status').getByText('취소', { exact: true }).waitFor()
-  await learner.getByRole('region', { name: '수업 제공 학원' }).getByText(academyMode === 'ordinary' ? '연결된 제휴 학원 정보가 없습니다.' : '테스트 수업 제공 학원', { exact: false }).waitFor()
+  await learner.getByRole('region', { name: '수업 제공 학원' }).getByText(!linked ? '연결된 제휴 학원 정보가 없습니다.' : '테스트 수업 제공 학원', { exact: false }).waitFor()
   console.log(`PASS ${academyMode} learner cancellation, abort, inline failure, retry, provider display and reload without native confirm`)
   // Restore a confirmed fixture for the independent completion and review checks.
   record('confirmed')
@@ -383,6 +391,11 @@ async function screenshot(page, name) {
   await teacher.evaluate(() => window.dispatchEvent(new Event('focus')))
   await teacher.getByRole('button', { name: '수업 완료', exact: true }).click()
   await teacher.waitForURL('**/dashboard/instructor/logbook/*')
+  await teacher.locator('.skillChoices select').first().waitFor()
+  assert.deepEqual(await teacher.locator('.skillChoices select').evaluateAll(list => list.map(s => s.value)), Array(6).fill(''))
+  await teacher.getByLabel('주차', { exact: true }).selectOption('70')
+  await teacher.getByLabel('차선 변경', { exact: true }).selectOption('40')
+  await teacher.getByLabel('차선 변경', { exact: true }).selectOption('')
   await teacher.getByLabel('교관 코멘트', { exact: true }).fill('주차와 차선 변경을 차근차근 연습했습니다.')
   await teacher.getByLabel('다음 수업 목표', { exact: true }).fill('다음에는 평행주차 연습')
   await teacher.getByRole('button', { name: 'Logbook 저장', exact: true }).click()
@@ -395,10 +408,28 @@ async function screenshot(page, name) {
   await learner.locator('.bookingRow .status').getByText('수업 완료', { exact: true }).waitFor()
   await learner.getByRole('link', { name: 'Logbook 보기' }).click()
   await learner.getByText('다음에는 평행주차 연습', { exact: true }).waitFor()
-  assert.equal(log.skills.length, 6)
+  assert.deepEqual(log.skills, [{ skill_key: 'parking', score: 70 }])
+  await learner.getByText('미평가', { exact: true }).first().waitFor()
   await screenshot(learner, '03-learner-logbook-mobile')
+  anotherReview = true
   await learner.goto(origin + '/bookings')
-  await learner.getByRole('button', { name: '후기 작성', exact: true }).click()
+  const reviewButtons = learner.getByRole('button', { name: '후기 작성', exact: true })
+  await reviewButtons.nth(0).click()
+  await learner.getByRole('combobox', { name: '평점', exact: true }).selectOption('2')
+  await learner.getByLabel('후기', { exact: true }).fill('첫 번째 수업에만 작성한 후기입니다.')
+  await learner.getByRole('button', { name: '닫기', exact: true }).click()
+  await reviewButtons.nth(1).click()
+  await learner.getByRole('heading', { name: '두번째 교관 수업 후기' }).waitFor()
+  assert.equal(await learner.getByRole('combobox', { name: '평점', exact: true }).inputValue(), '0')
+  assert.equal(await learner.getByLabel('후기', { exact: true }).inputValue(), '')
+  await learner.getByRole('button', { name: '닫기', exact: true }).click()
+  anotherReview = false
+  await learner.reload()
+  await reviewButtons.first().click()
+  await learner.getByRole('button', { name: '후기 등록' }).click()
+  await learner.getByRole('dialog').getByText('평점을 선택해주세요.').waitFor()
+  await learner.getByRole('combobox', { name: '평점', exact: true }).selectOption('5')
+  console.log('PASS review text and rating do not cross bookings')
   await learner.getByLabel('후기', { exact: true }).fill('친절한 설명 덕분에 주차에 자신감이 생겼습니다.')
   await learner.getByRole('button', { name: '후기 등록' }).click()
   await learner.getByText('후기 작성 완료', { exact: true }).waitFor()
@@ -406,14 +437,14 @@ async function screenshot(page, name) {
   await learner.getByText('후기 작성 완료', { exact: true }).waitFor()
   assert.equal(await learner.getByRole('button', { name: '후기 작성', exact: true }).count(), 0)
   await screenshot(learner, '04-completed-review-mobile')
-  console.log('PASS lesson completion → logbook and six skills → learner record → review saved after reload')
+  console.log('PASS lesson completion → logbook with one scored skill and five omissions → learner record → review saved after reload')
   const admin = await newSession('admin')
   await login(admin, 'admin', '/admin/bookings')
   await admin.getByRole('heading', { name: '예약 운영 관리' }).waitFor()
   await admin.getByText('learner@example.invalid', { exact: true }).waitFor()
   assert.equal(adminProviderReads, 0)
   await admin.getByText('예약 당시 수업 제공 학원 확인', { exact: true }).first().click()
-  await admin.getByRole('region', { name: '수업 제공 학원' }).getByText(academyMode === 'ordinary' ? '연결된 제휴 학원 정보가 없습니다.' : '테스트 수업 제공 학원', { exact: false }).waitFor()
+  await admin.getByRole('region', { name: '수업 제공 학원' }).getByText(!linked ? '연결된 제휴 학원 정보가 없습니다.' : '테스트 수업 제공 학원', { exact: false }).waitFor()
   assert.equal(adminProviderReads, 1)
   console.log('PASS admin provider lookup deferred until expanded')
   const mailto = await admin.getByRole('link', { name: '메일 초안 열기' }).first().getAttribute('href')

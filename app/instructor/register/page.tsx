@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
@@ -10,7 +10,18 @@ export default function InstructorRegisterPage() {
 
   const [name, setName] = useState('')
   const [area, setArea] = useState('')
-  const [licenseNumber, setLicenseNumber] = useState('')
+  const [account, setAccount] = useState<'loading' | 'guest' | 'error' | 'ready'>('loading')
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    let active = true
+    setAccount('loading')
+    void supabase.auth.getUser().then(({ data, error }) => {
+      if (!active) return
+      if (error && error.name !== 'AuthSessionMissingError' && error.status !== 401) setAccount('error')
+      else setAccount(data.user ? 'ready' : 'guest')
+    }).catch(() => { if (active) setAccount('error') })
+    return () => { active = false }
+  }, [retry])
 
   const [vehicle, setVehicle] = useState('')
   const [vehicleYear, setVehicleYear] = useState('')
@@ -112,7 +123,7 @@ export default function InstructorRegisterPage() {
       service_area: area.trim(),
       instructor_specialties: specialties,
       instructor_licenses: licenses,
-      private_license_number: licenseNumber.trim() || null,
+      private_license_number: null,
       education_vehicle: vehicle.trim(),
       education_vehicle_year: vehicleYear ? Number(vehicleYear) : null,
       education_transmission: transmission,
@@ -134,6 +145,25 @@ export default function InstructorRegisterPage() {
     } catch { setMessage('등록 결과를 확인하지 못했습니다. 다시 등록하기 전에 교관센터에서 확인해주세요.') }
     finally { setLoading(false) }
   }
+
+  if (account !== 'ready') return (
+    <main className="container section pageTop narrow">
+      <section className="panel">
+        <h1>교관 사전등록</h1>
+        {account === 'loading' ? <p role="status">로그인 상태를 확인하고 있어요.</p> :
+          account === 'error' ? <><p role="alert">로그인을 확인할 수 없습니다.</p>
+            <button type="button" className="ghostBtn" onClick={() => setRetry(n => n + 1)}>다시 확인</button></> :
+          <>
+            <p>먼저 로그인하고 연수 분야와 차량 정보를 등록해주세요. 제휴 학원 소속과 교육 자격 등을 확인한 후 프로필을 공개합니다.</p>
+            <div className="supportLinks">
+              <Link className="primaryBtn" href="/login?next=%2Finstructor%2Fregister">로그인하고 등록하기</Link>
+              <Link className="ghostBtn" href="/signup?next=%2Finstructor%2Fregister">교관 회원가입</Link>
+            </div>
+            <p><Link href="/partners">학원을 운영하시나요? 제휴 절차 보기</Link></p>
+          </>}
+      </section>
+    </main>
+  )
 
   const inputStyle = {
     width: '100%',
@@ -183,7 +213,7 @@ export default function InstructorRegisterPage() {
             >
               <label>이름<input value={name} onChange={(e) => setName(e.target.value)} placeholder="교관 이름" style={inputStyle} /></label>
               <label>활동지역<input value={area} onChange={(e) => setArea(e.target.value)} placeholder="예: 서울 강남구" style={inputStyle} /></label>
-              <label>면허번호<input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder="운영자 확인용" style={inputStyle} /></label>
+              <p className="helper">교육 가능 종별만 선택해주세요. 운전면허번호나 신분증은 입력하지 마세요.</p>
               <div><strong>자격 / 교육 가능 종별</strong><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>{licenseOptions.map((item) => <label key={item}><input type="checkbox" checked={licenses.includes(item)} onChange={() => toggleLicense(item)} /> {item}</label>)}</div></div>
               <div><strong>전문 연수 분야</strong><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}>{specialtyOptions.map((item) => <label key={item}><input type="checkbox" checked={specialties.includes(item)} onChange={() => toggleSpecialty(item)} /> {item}</label>)}</div></div>
               <label>교육차량<input value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="예: 현대 아반떼" style={inputStyle} /></label>

@@ -13,6 +13,7 @@ import { LocationLink } from '@/components/location-link'
 import { useInstructorCards } from '@/lib/use-instructor-cards'
 import { lessonTypes } from '@/lib/data'
 import { saveLocation } from '@/lib/location-draft'
+import { EmptyLessons } from '@/components/empty-lessons'
 import styles from './home.module.css'
 
 const lessonIcons = { 장롱면허: CarFront, 초보운전: TrafficCone, 주차: CircleParking,
@@ -39,7 +40,9 @@ export default function HomePage() {
       </div>
       <div className={'container ' + styles.heroContent}>
         <h1 id="home-title">내 주변에서 찾는<br/><em>맞춤 운전 연수</em></h1>
-        <p>지역과 연수 목적에 맞는 교관을 찾고<br/>차량과 요금, 일정을 한눈에 비교하세요.</p>
+        {!loading && !error && !instructors.length
+          ? <p className={styles.opening}>첫 연수 일정을 준비하고 있어요.<br/><Link className="inlineInquiry" href="/support#schedule">원하는 지역과 일정 문의하기 →</Link></p>
+          : <p>지역과 연수 목적에 맞는 교관을 찾고<br/>차량과 요금, 일정을 한눈에 비교하세요.</p>}
         <form className={styles.search} onSubmit={startSearch} aria-label="교관 찾기">
           <label>
             <MapPin size={22} aria-hidden="true"/>
@@ -88,7 +91,7 @@ export default function HomePage() {
           : error ? <div role="alert" className="panel">{error} <button type="button" className="ghostBtn" onClick={retry}>다시 찾기</button></div>
           : instructors.length ? <div className="instructorList">
             {instructors.map(instructor => <InstructorCard key={instructor.id} instructor={instructor} schedules={schedules}/>)}
-          </div> : <div className="panel">아직 공개된 교관이 없습니다.</div>}
+          </div> : <EmptyLessons/>}
       </div>
     </section>
 

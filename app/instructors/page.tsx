@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { EmptyLessons } from '@/components/empty-lessons'
 import Link from 'next/link'
 import { MapPin, Search, SlidersHorizontal } from 'lucide-react'
 import { InstructorCard } from '@/components/instructor-card'
@@ -85,7 +86,8 @@ export default function InstructorsPage() {
             purpose={specialty === '전체' ? '' : specialty} fromList/>) }
         </div>
       ) : (
-        <div className="panel emptyState"><strong>조건에 맞는 교관이 없습니다.</strong><p>검색어나 교육 분야를 바꿔 다시 찾아보세요.</p><button type="button" className="ghostBtn" onClick={() => { setQuery(''); setSpecialty('전체') }}>검색 조건 초기화</button></div>
+        <EmptyLessons filtered={instructors.length > 0}
+          reset={query || specialty !== '전체' ? () => { setQuery(''); setSpecialty('전체') } : undefined}/>
       )}
     </main>
   )

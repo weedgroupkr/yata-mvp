@@ -21,20 +21,20 @@ type Instructor = {
   vehicle: string
 }
 
-type SkillState = {
-  basicControl: number
-  laneKeeping: number
-  laneChange: number
-  parking: number
-  highway: number
-  nightDriving: number
-}
+const skillItems = [
+  ['basic_control', '기본 조작'], ['lane_keeping', '차선 유지'], ['lane_change', '차선 변경'],
+  ['parking', '주차'], ['highway', '고속도로'], ['night_driving', '야간주행'],
+] as const
+type SkillKey = typeof skillItems[number][0]
+type SkillState = Partial<Record<SkillKey, number>>
 
 export default function InstructorLogbookPage() {
-  const params = useParams()
-  const router = useRouter()
+  const bookingId = useParams().bookingId as string
+  return <LessonEditor key={bookingId} bookingId={bookingId} />
+}
 
-  const bookingId = params.bookingId as string
+function LessonEditor({ bookingId }: { bookingId: string }) {
+  const router = useRouter()
 
   const [booking, setBooking] = useState<Booking | null>(null)
   const [instructor, setInstructor] = useState<Instructor | null>(null)
@@ -43,14 +43,8 @@ export default function InstructorLogbookPage() {
   const [note, setNote] = useState('')
   const [nextGoal, setNextGoal] = useState('')
 
-  const [skills, setSkills] = useState<SkillState>({
-    basicControl: 50,
-    laneKeeping: 50,
-    laneChange: 50,
-    parking: 50,
-    highway: 50,
-    nightDriving: 50,
-  })
+  const [skills, setSkills] = useState<SkillState>({})
+  const [saved, setSaved] = useState(false)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -142,18 +136,8 @@ export default function InstructorLogbookPage() {
     }
   }, [bookingId])
 
-  function updateSkill(
-    key: keyof SkillState,
-    value: number
-  ) {
-    setSkills((current) => ({
-      ...current,
-      [key]: value,
-    }))
-  }
-
   async function handleSave() {
-    if (!booking || !instructor || saving) return
+    if (!booking || !instructor || booking.id !== bookingId || saving || saved) return
 
     if (!note.trim()) {
       setMessage('교관 코멘트를 입력해주세요.')
@@ -164,38 +148,10 @@ export default function InstructorLogbookPage() {
     setMessage('')
 
     try {
-      const skillRows = [
-        {
-          skill_key: 'basic_control',
-          score: skills.basicControl,
-          note: null,
-        },
-        {
-          skill_key: 'lane_keeping',
-          score: skills.laneKeeping,
-          note: null,
-        },
-        {
-          skill_key: 'lane_change',
-          score: skills.laneChange,
-          note: null,
-        },
-        {
-          skill_key: 'parking',
-          score: skills.parking,
-          note: null,
-        },
-        {
-          skill_key: 'highway',
-          score: skills.highway,
-          note: null,
-        },
-        {
-          skill_key: 'night_driving',
-          score: skills.nightDriving,
-          note: null,
-        },
-      ]
+      const skillRows = skillItems.flatMap(([skill_key]) => {
+        const score = skills[skill_key]
+        return score === undefined ? [] : [{ skill_key, score }]
+      })
 
       const { error: skillError } = await supabase.rpc('create_lesson_log', {
         target_booking_id: booking.id,
@@ -210,6 +166,7 @@ export default function InstructorLogbookPage() {
         return
       }
 
+      setSaved(true)
       setMessage('Logbook이 저장되었습니다.')
 
       setTimeout(() => {
@@ -256,39 +213,6 @@ export default function InstructorLogbookPage() {
     <p>이 수업의 Logbook은 이미 저장되어 있습니다. 정정이 필요하면 고객 문의로 알려주세요.</p>
     <div className="supportLinks"><Link href="/dashboard/instructor">대시보드로 돌아가기</Link><Link href="/support">고객 문의</Link></div>
   </section></main>
-
-  const skillItems = [
-    {
-      key: 'basicControl' as const,
-      label: '기본 조작',
-      value: skills.basicControl,
-    },
-    {
-      key: 'laneKeeping' as const,
-      label: '차선 유지',
-      value: skills.laneKeeping,
-    },
-    {
-      key: 'laneChange' as const,
-      label: '차선 변경',
-      value: skills.laneChange,
-    },
-    {
-      key: 'parking' as const,
-      label: '주차',
-      value: skills.parking,
-    },
-    {
-      key: 'highway' as const,
-      label: '고속도로',
-      value: skills.highway,
-    },
-    {
-      key: 'nightDriving' as const,
-      label: '야간주행',
-      value: skills.nightDriving,
-    },
-  ]
 
   return (
     <main className="container section pageTop">
@@ -372,49 +296,20 @@ export default function InstructorLogbookPage() {
           <div>
             <h3>운전 숙련도</h3>
 
-            <p style={{ color: '#777' }}>
-              현재 수업을 기준으로 각 항목의 숙련도를
-              평가해주세요.
-            </p>
-
-            <div
-              style={{
-                display: 'grid',
-                gap: 18,
-                marginTop: 18,
-              }}
-            >
-              {skillItems.map((skill) => (
-                <div key={skill.key}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      marginBottom: 7,
-                    }}
-                  >
-                    <strong>{skill.label}</strong>
-                    <span>{skill.value}%</span>
-                  </div>
-
-                  <input
-                    aria-label={skill.label}
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="10"
-                    value={skill.value}
-                    onChange={(e) =>
-                      updateSkill(
-                        skill.key,
-                        Number(e.target.value)
-                      )
-                    }
-                    style={{
-                      width: '100%',
-                    }}
-                  />
-                </div>
+            <p className="helper">이번에 연습한 항목만 평가해주세요. 미평가는 평균에 포함되지 않으며 코멘트만 저장해도 됩니다.</p>
+            <div className="skillChoices">
+              {skillItems.map(([key, label]) => (
+                <label key={key}>{label}
+                  <select aria-label={label} value={skills[key] ?? ''} disabled={saving || saved}
+                    onChange={e => {
+                      const value = e.currentTarget.value
+                      setSkills(current => ({ ...current, [key]: value === '' ? undefined : Number(value) }))
+                    }}>
+                    <option value="">미평가</option>
+                    {Array.from({length: 11}, (_, n) => n * 10).map(value =>
+                      <option key={value} value={value}>{value}%</option>)}
+                  </select>
+                </label>
               ))}
             </div>
           </div>
@@ -476,7 +371,7 @@ export default function InstructorLogbookPage() {
           <button
             type="button"
             className="primaryBtn full"
-            disabled={saving}
+            disabled={saving || saved}
             onClick={handleSave}
           >
             {saving

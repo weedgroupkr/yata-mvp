@@ -14,7 +14,8 @@ function SignupContent() {
   const searchParams = useSearchParams()
   const next = authNext(searchParams.get('next'))
 
-  const [role, setRole] = useState<Role | null>(next ? 'learner' : null)
+  const registering = next === '/instructor/register'
+  const [role, setRole] = useState<Role | null>(registering ? 'instructor' : next ? 'learner' : null)
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -89,9 +90,9 @@ function SignupContent() {
     <main className="authShell">
       <section className="authCard wide">
         <div className="eyebrow">JOIN YA TA</div>
-        <h1>{next ? '예약을 계속하려면 가입해주세요' : '야 타 시작하기'}</h1>
+        <h1>{registering ? '교관 가입을 시작합니다' : next ? '예약을 계속하려면 가입해주세요' : '야 타 시작하기'}</h1>
         <p>
-          {next
+          {registering ? '교관을 선택하고 가입한 뒤 소속과 수업 정보를 등록해주세요.' : next
             ? '이 탭에서 가입을 마친 후 예약을 이어갈 수 있습니다. 새 탭에서는 시작 장소를 다시 확인해주세요.'
             : '먼저 어떤 방식으로 야 타를 이용할지 선택해주세요.'}
         </p>

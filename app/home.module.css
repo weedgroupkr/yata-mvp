@@ -157,3 +157,17 @@
   .category strong { font-size: 15px; }
   .section h2 { font-size: 22px; }
 }
+@media (max-width: 580px) {
+  .hero p.opening {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: clamp(39px, 11vw, 62px) 0 0;
+    padding: 9px 13px 6px;
+    border-radius: 12px;
+    background: rgb(255 255 255 / 96%);
+    font-size: 14px;
+  }
+  .hero p.opening a { display: inline-flex; min-height: 40px; align-items: center; }
+  .opening + .search { margin-top: 12px; }
+}

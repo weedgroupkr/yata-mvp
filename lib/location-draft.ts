@@ -44,6 +44,13 @@ export function readLocation(scope: string, id: string) {
   return value?.scope === scope ? value : null
 }
 
+export function forgetLocation(id: string) {
+  if (!id) return
+  loadActive()
+  memory.delete(id)
+  persist()
+}
+
 export function clearLocations() {
   memory.clear()
   persist()
