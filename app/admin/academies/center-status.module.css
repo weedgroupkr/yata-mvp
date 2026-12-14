@@ -1,0 +1,10 @@
+.card { display:grid; gap:14px; min-width:0; overflow-wrap:anywhere; color:#243940; }
+.card h2 { font-size:19px; margin:0; }
+.card a { color:#91330f; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.card button,.card a,.card summary { display:inline-flex; align-items:center; min-height:44px; cursor:pointer; }
+.card summary { text-decoration:underline; font-weight:700; }
+.row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.ready { color:#075d4c; }
+.steps { background:#f5f7f8; padding:14px; border-radius:14px; min-width:0; line-height:1.65; }
+.steps ol { padding-left:1.4em; }
+.steps textarea { background:white; width:100%; max-width:100%; padding:10px; font:13px/1.5 monospace; }
