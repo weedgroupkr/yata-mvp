@@ -146,6 +146,31 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await bookingLink.waitFor()
     console.log('PASS filtered day and time reach booking, survive return, and require reselection after closure')
 
+    // A matching topic can be outside the three normally displayed on the map.
+    guestState.instructor.specialties = ['장롱면허', '도심주행', '고속도로', '평행주차']
+    await guest.goto(origin + '/map?purpose=' + encodeURIComponent('주차'))
+    const topicCard = guest.locator('.yataMapCard')
+    await topicCard.getByText(/^평행주차 · 장롱면허/).waitFor()
+    await topicCard.click()
+    await bookingLink.click()
+    const topic = guest.getByLabel('교육 목적', { exact: true })
+    assert.equal(await topic.inputValue(), '평행주차')
+    const requestedTopic = origin + '/book?instructor=' + instructor.id + '&purpose=' + encodeURIComponent('주차')
+    guestState.instructor.specialties = ['도심주행', '평행주차', '후진주차']
+    await guest.goto(requestedTopic)
+    assert.equal(await topic.inputValue(), '')
+    assert.equal(await guest.getByRole('button', { name: '예약 요청하기' }).isDisabled(), true)
+    await topic.selectOption('후진주차')
+    assert.equal(await topic.inputValue(), '후진주차')
+    guestState.instructor.specialties = ['도심주행', '주차', '평행주차']
+    await guest.reload()
+    assert.equal(await topic.inputValue(), '주차')
+    guestState.instructor.specialties = ['도심주행']
+    await guest.reload()
+    assert.equal(await topic.inputValue(), '')
+    guestState.instructor.specialties = instructor.specialties
+    console.log('PASS selected lesson first, exact and unique matches, explicit choice after ambiguous or withdrawn offerings')
+
     const second = { ...instructor, id: '55555555-5555-4555-8555-555555555551', base_price_2h: 70000, name: '추가 교관' }
     guestState.directory = [guestState.instructor, second]
     await guest.goto(origin + '/instructors')

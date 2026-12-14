@@ -9,6 +9,7 @@ import { BookingGuidance } from '@/components/booking-guidance'
 import { LocationLink } from '@/components/location-link'
 import { supabase } from '@/lib/supabase'
 import { canRequest, initialSelection, isFutureSlot, type LessonSlot } from '@/lib/booking-time'
+import { matchingSpecialties } from '@/lib/data'
 import { fetchSlots } from '@/lib/catalog'
 import { clearLocations, readLocation, saveLocation } from '@/lib/location-draft'
 
@@ -79,7 +80,10 @@ function BookContent() {
       setLocationHint(missing ? '이 탭에서 이전 장소를 찾을 수 없습니다. 시작 장소를 다시 입력해주세요.'
         : place ? '이전 단계의 장소를 가져왔습니다. 정확한 만남 장소를 확인해주세요.' : '')
       const requested = sp.get('purpose') || ''
-      setPurpose(teacher.specialties?.includes(requested) ? requested : teacher.specialties?.[0] || '운전 연수')
+      const fields = teacher.specialties?.length ? teacher.specialties : ['운전 연수']
+      const matches = matchingSpecialties(fields, requested)
+      if (!requested) setPurpose(fields[0])
+      else setPurpose(matches.length === 1 ? matches[0] : '')
       setInstructor(teacher)
       setSlots(available)
     }
@@ -123,7 +127,7 @@ function BookContent() {
   }
 
   async function submit() {
-    if (!instructor || locked.current || busy || uncertain || !academyReady || !selected) return
+    if (!instructor || locked.current || busy || uncertain || !academyReady || !selected || !purpose) return
     if (!pickup.trim()) { setError('시작 장소를 입력해주세요.'); return }
     if (!isFutureSlot({ lesson_date: date, start_time: time })) { await refreshSlots(true); return }
     locked.current = true
@@ -204,8 +208,10 @@ function BookContent() {
       <div className="summaryRow"><span>교육차량</span><strong>{instructor.vehicle}</strong></div>
       <label className="bookingField">교육 목적
         <select aria-label="교육 목적" disabled={busy} value={purpose} onChange={e => setPurpose(e.target.value)}>
+          {!purpose && <option value="" disabled>교육 목적을 선택하세요</option>}
           {(instructor.specialties?.length ? instructor.specialties : ['운전 연수']).map(x => <option key={x}>{x}</option>)}
         </select>
+        {!purpose && <small className="helper" role="status">교관이 제공하는 연수 중 원하는 교육을 선택해주세요.</small>}
       </label>
       <label className="bookingField"><span><CalendarDays size={16}/>가능 날짜</span>
         <select aria-label="가능 날짜" value={date} disabled={busy || !dates.length} onChange={e => {
@@ -243,7 +249,7 @@ function BookContent() {
         접수 결과를 확인하지 못했습니다. 중복 요청을 피하려면 <Link className="textLink" href="/bookings">내 예약에서 접수 여부를 확인해주세요.</Link>
       </div>}
       <button type="button" className="primaryBtn full" onClick={submit}
-        disabled={busy || uncertain || !selected || !academyReady || !pickup.trim()}>
+        disabled={busy || uncertain || !selected || !purpose || !academyReady || !pickup.trim()}>
         <CheckCircle2 size={18}/>{saving ? '예약 가능 여부 최종 확인 중...' : '예약 요청하기'}
       </button>
       <p className="helper">예약 요청만 접수되며 결제는 진행되지 않습니다. 확정 상태는 내 예약에서 확인해주세요.</p>

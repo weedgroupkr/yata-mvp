@@ -6,3 +6,11 @@ export const lessonTypes = [
   ['고속도로', '합류·차선변경·장거리 주행', '🛣️'],
   ['야간운전', '야간 시야와 도심 주행', '🌙'],
 ] as const
+
+// A search such as 주차 can match several specific lessons. Only a unique
+// match may be preselected for the learner when they start a request.
+export function matchingSpecialties(specialties: string[] | null, purpose: string): string[] {
+  if (!purpose || !specialties?.length) return []
+  if (specialties.includes(purpose)) return [purpose]
+  return specialties.filter(item => item && (item.includes(purpose) || purpose.includes(item)))
+}

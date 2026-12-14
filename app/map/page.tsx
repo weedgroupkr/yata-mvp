@@ -7,7 +7,7 @@ import { useSearchParams } from 'next/navigation'
 import { LocateFixed, MapPin, Search, ShieldCheck } from 'lucide-react'
 import { LocationLink } from '@/components/location-link'
 import { supabase } from '@/lib/supabase'
-import { lessonTypes } from '@/lib/data'
+import { lessonTypes, matchingSpecialties } from '@/lib/data'
 import { canRequest, isFutureSlot, formatLessonDay } from '@/lib/booking-time'
 import { readPages, fetchSlots } from '@/lib/catalog'
 import { readLocation } from '@/lib/location-draft'
@@ -138,7 +138,7 @@ function MapContent() {
       matchesServiceRegion(r.region_name, address)).map(r => r.instructor_id)) : null
     const open = (i: Instructor) => canRequest(i) && byInstructor.has(i.id)
     return instructors.filter(i => (!ids || ids.has(i.id)) &&
-      (!purpose || (i.specialties ?? []).some(s => s.includes(purpose) || purpose.includes(s))))
+      (!purpose || matchingSpecialties(i.specialties, purpose).length > 0))
       .sort((a, b) => Number(open(b)) - Number(open(a)) ||
         (byInstructor.get(b.id)?.length ?? 0) - (byInstructor.get(a.id)?.length ?? 0))
   }, [searchFailed, searching, dataError, dataLoading, place, applied, regions, instructors, purpose, byInstructor])
@@ -318,10 +318,14 @@ function MapContent() {
           {matched.map(i => {
             const slots = daySlots(i.id)
             const next = slots[0]
+            const topics = i.specialties ?? []
+            const relevant = matchingSpecialties(topics, purpose)
+            const preview = [...relevant, ...topics.filter(item => !relevant.includes(item))].slice(0, 3)
             return <LocationLink href={detailHref(i.id)} className="yataMapCard" key={i.id}
               scope={i.id} pickup={place?.address || applied} query={applied}>
               <div><strong>{i.name} 교관</strong><span>{i.area}</span>
-                <small>{(i.specialties || []).slice(0, 3).join(' · ') || '운전 연수'} · {i.vehicle}</small>
+                <small>{preview.join(' · ') || '운전 연수'}{topics.length > preview.length && ' 외 ' + (topics.length - preview.length) + '개'}</small>
+                <small>{i.vehicle || '차량 미등록'}</small>
                 <small>{next ? '첫 일정 ' + formatLessonDay(next.lesson_date) + ' ' + next.start_time + ' · ' + slots.length + '개' : '공개 일정 없음'}</small>
               </div>
               <div className="yataMapPrice"><small>기본 2시간</small><b>{i.base_price_2h > 0 ? Number(i.base_price_2h).toLocaleString('ko-KR') + '원' : '요금 확인 중'}</b>
