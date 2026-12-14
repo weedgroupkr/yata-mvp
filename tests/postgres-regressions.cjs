@@ -1,0 +1,158 @@
+// CI uses a private Unix socket and a fresh PostgreSQL cluster. Never read a
+// connection string, access a running server, or load an application .env file.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { execFileSync, spawn } = require('node:child_process')
+const { existsSync, mkdtempSync, writeFileSync, readFileSync, rmSync } = require('node:fs')
+const { join } = require('node:path')
+const { setTimeout: sleep } = require('node:timers/promises')
+const { userInfo } = require('node:os')
+const source = file => readFileSync(join(__dirname, '..', file), 'utf8')
+
+const migrations = [
+  '20260922061105_launch_hardening.sql',
+  '20260927001121_prevent_early_booking_completion.sql',
+  '20260927005134_booking_operations_history.sql',
+  '20260928071903_sync_profile_regions_and_protect_lesson_writes.sql',
+  '20260930132307_partner_academy_operations.sql',
+]
+
+function binaries() {
+  if (process.platform !== 'linux' || process.getuid() === 0) return
+  for (const v of [17, 16, 15, 18, 19]) {
+    const p = '/usr/lib/postgresql/' + v + '/bin'
+    if (['initdb','pg_ctl','psql'].every(name => existsSync(join(p, name)))) return p
+  }
+}
+
+test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, async t => {
+  const bin = binaries()
+  if (!bin) {
+    if (process.env.GITHUB_ACTIONS === 'true') assert.fail('PostgreSQL server binaries missing on the Linux runner')
+    return t.skip('Requires local PostgreSQL 15+ server binaries on non-root Debian/Ubuntu')
+  }
+  const tmp = mkdtempSync('/tmp/yata-pg-')
+  const cluster = join(tmp, 'db')
+  const env = { PATH: bin + ':/usr/bin:/bin', HOME: tmp, LC_ALL: 'C', PGCLIENTENCODING: 'UTF8' }
+  const run = (name, args, input) => execFileSync(join(bin, name), args, {
+    cwd: tmp, env, input, encoding: 'utf8', timeout: 18000, stdio: ['pipe','pipe','pipe'],
+  })
+  const connection = ['-X', '-qAt', '-h', tmp, '-p', '5432', '-U', userInfo().username,
+    '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-f', '-']
+  const sql = stmt => run('psql', connection, stmt + '\n').trim()
+  const audit = source('supabase/checks/yata-readonly.sql').trim().replace(/;$/, '')
+  let started = false
+  try {
+    run('initdb', ['-D', cluster, '--no-sync', '--encoding=UTF8', '--locale=C', '--auth-local=peer', '--auth-host=reject'])
+    writeFileSync(join(cluster, 'postgresql.auto.conf'), [
+      "listen_addresses = ''", "unix_socket_directories = '" + tmp + "'", 'port = 5432',
+      "statement_timeout = '12s'", "idle_in_transaction_session_timeout = '15s'", 'plpgsql.check_asserts = on', '',
+    ].join('\n'))
+    run('pg_ctl', ['-D', cluster, '-l', join(tmp, 'server.log'), '-w', 'start'])
+    started = true
+    assert.equal(sql("select current_setting('data_directory')"), cluster)
+    assert.equal(sql("select current_setting('listen_addresses')"), '')
+    assert.equal(sql("select current_setting('plpgsql.check_asserts')"), 'on')
+    t.diagnostic(sql('show server_version') + ' · private socket · 5 migrations')
+    sql(["set yata.fixture = 'isolated';", 'begin;', source('tests/postgres/fixture.sql'),
+      ...migrations.map(name => source('supabase/migrations/' + name)),
+      source('tests/postgres/after-migrations.sql'), 'commit;'].join('\n'))
+
+    for (const file of ['database-booking-completion.sql', 'database-academy-operations.sql']) {
+      await t.test(file, () => {
+        const batch = source('tests/' + file)
+        assert.match(batch, /^\s*BEGIN;/i)
+        assert.match(batch, /ROLLBACK;\s*$/i)
+        sql(batch)
+        assert.equal(sql('select count(*) from auth.users'), '0')
+        assert.equal(sql('select count(*) from public.bookings'), '0')
+      })
+    }
+
+    await t.test('read-only audit detects missing RPCs and changed RLS, grants, triggers and indexes', () => {
+      const report = () => sql('begin read only;\n' + audit + ';\nrollback;')
+      const before = report()
+      assert.match(before, /OK\|rls\|public\.bookings\|/)
+      assert.match(before, /OK\|protected_columns\|authenticated \/ public\.profiles\.role\|/)
+      assert.match(before, /OK\|rpc\|create_booking_request\(/)
+      assert.match(before, /OK\|rpc\|get_booking_academy\(/)
+      assert.match(before, /MISSING\|rpc\|cancel_my_booking\|/)
+      assert.match(before, /OK\|trigger\|bookings_record_event\|/)
+      assert.match(before, /OK\|foreign_key_index\|public\.bookings \/ bookings_learner_id_fkey\|/)
+      // Deliberate drift in the disposable cluster, rolled back before the next check.
+      const changed = sql([
+        'begin;', 'alter table public.bookings disable row level security;',
+        'grant update(role) on public.profiles to authenticated;',
+        'alter table public.bookings disable trigger bookings_record_event;',
+        'drop index public.fixture_bookings_learner;',
+        'revoke execute on function public.get_booking_academy(uuid,uuid) from anon;',
+        audit + ';', 'rollback;',
+      ].join('\n'))
+      assert.match(changed, /REVIEW\|rls\|public\.bookings\|/)
+      assert.match(changed, /REVIEW\|protected_columns\|authenticated \/ public\.profiles\.role\|/)
+      assert.match(changed, /REVIEW\|trigger\|bookings_record_event\|/)
+      assert.match(changed, /REVIEW\|foreign_key_index\|public\.bookings \/ bookings_learner_id_fkey\|/)
+      assert.match(changed, /REVIEW\|rpc\|get_booking_academy\(/)
+      assert.equal(report(), before)
+    })
+
+    await t.test('concurrent requests for the same teacher and time create only one booking and event', async () => {
+      const coach = '10000000-0000-4000-8000-000000000001'
+      const teacher = '10000000-0000-4000-8000-000000000002'
+      const first = '10000000-0000-4000-8000-000000000003'
+      const second = '10000000-0000-4000-8000-000000000004'
+      const day = "(now() at time zone 'Asia/Seoul')::date + 2"
+      sql([
+        "insert into auth.users(id) values ('" + coach + "'),('" + first + "'),('" + second + "');",
+        "insert into public.instructors(id,user_id,area,active,insurance_verified,dual_brake,licenses,base_price_2h)",
+        "values ('" + teacher + "','" + coach + "','서울 강남',true,true,true,array['2종 보통'],90000);",
+        "insert into public.instructor_availability(instructor_id,lesson_date,start_time,is_available)",
+        "values ('" + teacher + "'," + day + ",'10:00',true);",
+      ].join('\n'))
+      const request = user => [
+        'begin;', 'set local role authenticated;', "set local request.jwt.claim.sub = '" + user + "';",
+        "select public.create_booking_request('" + teacher + "','주차'," + day + ",'10:00',120,'Test pickup');",
+      ].join('\n')
+      const session = (user, label) => {
+        const p = spawn(join(bin,'psql'), connection, { cwd: tmp, env: { ...env, PGAPPNAME: label } })
+        let stderr = ''
+        p.stderr.on('data', data => { stderr += data })
+        p.stdout.resume()
+        const done = new Promise((resolve, reject) => {
+          p.once('error', reject)
+          p.once('close', status => resolve({ status, stderr }))
+        })
+        p.stdin.write(request(user) + '\n')
+        return { p, done }
+      }
+      async function waitForLock(label, granted) {
+        for (let i = 0; i < 120; i++) {
+          const waiting = sql("select exists(select 1 from pg_locks l join pg_stat_activity a using(pid) where l.locktype='advisory' and a.application_name='" + label + "' and l.granted=" + granted + ")")
+          if (waiting === 't') return
+          await sleep(25)
+        }
+        throw new Error('Expected transaction lock state missing for ' + label)
+      }
+      const a = session(first, 'yata_first')
+      let b
+      try {
+        await waitForLock('yata_first', true)
+        b = session(second, 'yata_second')
+        await waitForLock('yata_second', false)
+        a.p.stdin.end('commit;\n')
+        b.p.stdin.end('commit;\n')
+        const [accepted, rejected] = await Promise.all([a.done, b.done])
+        assert.equal(accepted.status, 0, accepted.stderr)
+        assert.notEqual(rejected.status, 0)
+        assert.match(rejected.stderr, /SLOT_CONFLICT/)
+        assert.equal(sql('select count(*), max(amount) from public.bookings'), '1|90000')
+        assert.equal(sql("select count(*) from yata_private.booking_events where event_type='created'"), '1')
+      } finally {
+        for (const session of [a, b]) if (session && session.p.exitCode === null) session.p.kill()
+      }
+    })
+  } finally {
+    if (started) run('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop'])
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
