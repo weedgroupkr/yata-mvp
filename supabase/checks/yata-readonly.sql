@@ -9,7 +9,8 @@ expected(schema_name, table_name) as (
     ('public','skill_progress'),('public','instructor_availability'),
     ('public','instructor_service_regions'),('yata_private','instructor_credentials'),
     ('yata_private','booking_events'),('yata_private','partner_academies'),
-    ('yata_private','instructor_academies'),('yata_private','booking_academies')
+    ('yata_private','instructor_academies'),('yata_private','booking_academies'),
+    ('yata_private','academy_members'), ('yata_private','academy_vehicles'), ('yata_private','academy_dispatch')
 ),
 -- Keep missing baseline tables visible and include newer application tables.
 scope as (
@@ -39,7 +40,8 @@ expected_rpc(name, anon_allowed) as (
     ('create_lesson_log',false), ('submit_booking_review',false), ('admin_list_bookings',false),
     ('get_booking_history',false), ('admin_record_booking_contact',false), ('admin_save_academy',false),
     ('admin_academy_overview',false), ('admin_assign_academy',false), ('admin_academy_monthly',false),
-    ('get_booking_academy',true)
+    ('get_booking_academy',true), ('dispatch_schools',false), ('dispatch_week',false),
+    ('dispatch_vehicle',false),('dispatch_member',false),('dispatch_assign',false),('dispatch_for_coach',false)
 ),
 rpc as (
   select e.*, p.oid as proc_id, count(p.oid) over(partition by e.name) as versions
@@ -57,6 +59,8 @@ definers as (
 expected_trigger(table_name, trigger_name, fn) as (
   values ('bookings','bookings_record_event','record_booking_event'),
          ('bookings','booking_academy_snapshot','snapshot_booking_academy'),
+         ('bookings','booking_academy_confirm','snapshot_booking_academy'),
+         ('bookings','booking_dispatch_guard','dispatch_booking_change'),
          ('instructors','instructors_sync_service_regions','sync_profile_service_regions'),
          ('instructor_availability','availability_validate_public_write','validate_public_availability')
 ),
