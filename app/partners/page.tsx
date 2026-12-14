@@ -16,7 +16,10 @@ export default function PartnersPage() {
       <span className="eyebrow">운전학원 제휴</span>
       <h1>우리 학원의 빈 시간에<br/>새로운 수강생을 만나세요</h1>
       <p>학습자는 지역과 목표에 맞는 수업을 찾고, 학원은 소속 교관과 함께 제공할 수 있는 일정을 정합니다.</p>
-      <a className="primaryBtn" href={supportMailto('partner')}>제휴 문의 메일 작성하기</a>
+      <div className="supportLinks">
+        <a className="primaryBtn" href={supportMailto('partner')}>제휴 문의 메일 작성하기</a>
+        <Link className="ghostBtn" href="/academy">학원 센터 열기</Link>
+      </div>
       <p className="helper">메일 앱에서 직접 보내주세요. 문의만으로 제휴가 체결되거나 수업이 공개되지는 않습니다.</p>
     </header>
     <section aria-labelledby="join-title">
@@ -26,7 +29,7 @@ export default function PartnersPage() {
     </section>
     <section className="panel">
       <h2>첫 수업 전 확인사항</h2>
-      <p>학원은 수업 제공과 직접 결제·환불을 담당합니다. 야타는 학원 정보와 예약 상태를 안내하고 문의를 받습니다. 현재는 위드그룹 담당자와 소속 교관이 함께 일정과 신청을 관리합니다.</p>
+      <p>학원은 수업 제공과 직접 결제·환불을 담당합니다. 야타는 학원 정보와 예약 상태를 안내하고 문의를 받습니다. 직원 연결은 학원 소속 확인 후 위드그룹 담당자에게 요청해주세요. 예약 확정은 담당 교관이 진행합니다.</p>
       <p>메일 앱이 열리지 않으면 <strong>{SUPPORT_EMAIL}</strong>으로 문의해주세요. 증빙 확인 방법은 따로 안내합니다. 첫 문의에 면허번호나 신분증, 수강생 명단은 보내지 마세요.</p>
       <div className="supportLinks"><Link href="/instructor">소속 교관 사전등록 안내 →</Link><Link href="/support">고객센터 →</Link></div>
     </section>

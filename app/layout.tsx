@@ -24,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav className="legalLinks" aria-label="이용 안내">
               <Link href="/support">고객 문의</Link>
               <Link href="/partners">학원 제휴</Link>
+              <Link href="/academy">학원 센터</Link>
               <Link href="/terms">이용약관</Link>
               <Link href="/privacy">개인정보처리방침</Link>
             </nav>

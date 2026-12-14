@@ -46,6 +46,26 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       else if (name === 'admin_save_academy') { state.academy = { ...payload.academy_data, id: payload.target_academy_id || '66666666-6666-4666-8666-666666666666' }; body = state.academy.id }
       else if (name === 'admin_assign_academy') { state.academyId = payload.target_academy_id; body = null }
       else if (name === 'admin_academy_monthly') body = state.academy ? [{ id: state.academy.id, name: state.academy.name, total: 0, requested: 0, confirmed: 0, completed: 0, cancelled: 0, completed_amount: 0 }] : []
+      else if (name === 'dispatch_schools') {
+        body = {admin: state.role==='admin', schools:state.desk || []}
+      } else if (name === 'dispatch_week') {
+        const school=state.desk?.find(a=>a.id===payload.school)
+        if (!school) { status=403; body={message:'SCHOOL_ACCESS_DENIED'} }
+        else body = {duty:school.duty,vehicles:state.cars||[],models:['테스트 차량'],
+          members:school.duty==='admin'?state.staff||[]:undefined,
+          lessons:(state.lessons||[]).filter(l=>l.day>=payload.first_day && l.day<'2030-06-17' && payload.first_day==='2030-06-10' && school.id==='s1')}
+      } else if (name === 'dispatch_assign') {
+        const item=state.lessons.find(l=>l.id===payload.lesson)
+        if(state.stale || item.revision!==payload.expected){status=409;body={message:'DISPATCH_STALE'}}
+        else {item.vehicle=payload.vehicle;item.revision='assigned-revision';body=null}
+      } else if (name==='dispatch_vehicle') {
+        if(payload.vehicle===null) state.cars.push({id:3,label:payload.display_label,buffer:payload.gap,model:payload.model_name,active:true,revision:'r3'})
+        else state.cars.find(item=>item.id===payload.vehicle).active=payload.enabled
+        body=null
+      } else if (name==='dispatch_member') {
+        state.staff = payload.duty_name==='revoke'?[]:[{id:payload.account,duty:payload.duty_name,name:'사무실',revision:'staff-revision'}]
+        body=null
+      }
       else if (name === 'is_admin') body = state.role === 'admin'
       else if (name === 'instructors') body = url.searchParams.has('id') || url.searchParams.has('user_id') ? (state.hasInstructor ? state.instructor : null) : (state.directory ?? [state.instructor])
       else if (name === 'instructor_service_regions') body = [{ instructor_id: instructor.id, region_name: '서울 강남' }]
@@ -298,7 +318,82 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       await guest.goto(origin + '/reset-password')
       await guest.getByLabel('새 비밀번호', { exact: true }).waitFor()
       await guest.locator('header .logoutBtn').waitFor({ state: 'attached' })
-      assert.deepEqual(errors, [])
+      const {page:desk,state:office}=await session()
+    await desk.goto(origin+'/academy')
+    await desk.waitForURL('**/login?next=*')
+    await desk.getByText('연결된 학원의 예약표와 배차를 확인하려면 로그인해주세요.').waitFor()
+    await desk.getByLabel('이메일', {exact:true}).fill('desk@example.invalid')
+    await desk.getByLabel('비밀번호', {exact:true}).fill('fixture-password-long')
+    await desk.getByRole('button',{name:'로그인',exact:true}).click()
+    await desk.waitForURL('**/academy')
+    await desk.getByText('연결된 운영 학원이 없습니다.').waitFor()
+    assert.equal(office.calls.filter(x=>x.name==='dispatch_week').length,0)
+    const schoolA={id:'s1',name:'분당 학원',open:true,duty:'dispatcher'}
+    office.desk=[schoolA,{...schoolA,id:'s2',name:'수원 학원'}]
+    office.cars=[{id:1,label:'연수 1호',model:'테스트 차량',buffer:20,active:true,revision:'r1'},
+      {id:2,label:'연수 2호',model:'테스트 차량',buffer:0,active:true,revision:'r2'}]
+    const first={id:'L1',day:'2030-06-15',start:'12:00',minutes:120,state:'confirmed',topic:'주차',
+      teacher:'김민준',teacherId:'T1',model:'테스트 차량',vehicle:1,revision:'v1',availableAt:'2030-06-15 14:20'}
+    office.lessons=[first,{...first,id:'L2',teacherId:'T2',teacher:'이서연',start:'14:00',state:'requested',vehicle:null,revision:null,availableAt:null}]
+    await desk.getByRole('button',{name:'소속 다시 확인'}).click()
+    const assigned=desk.getByLabel('이서연 교관 배차 차량',{exact:true})
+    await assigned.waitFor()
+    assert.equal(await desk.getByRole('button',{name:'직원 권한'}).count(),0)
+    assert.equal(await desk.getByRole('button',{name:'차량 관리'}).count(),0)
+    assert.equal(await assigned.locator('option[value="1"]').isDisabled(),true)
+    await assigned.selectOption('2')
+    office.stale=true
+    await desk.getByRole('article',{name:/이서연/}).getByRole('button',{name:'저장'}).click()
+    await desk.getByRole('alert').filter({hasText:'다른 담당자'}).waitFor()
+    office.stale=false
+    await assigned.selectOption('2')
+    await desk.getByRole('article',{name:/이서연/}).getByRole('button',{name:'저장'}).click()
+    await desk.getByText('연수 2호 배정',{exact:false}).waitFor()
+    assert.equal(office.lessons[1].state,'requested')
+    assert.equal(office.calls.filter(x=>x.name==='dispatch_assign').at(-1).payload.school,'s1')
+    for(const width of [320,390,1280]){
+      await desk.setViewportSize({width,height:850})
+      assert.equal(await desk.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'school desk width '+width)
+      if(width!==320) await desk.screenshot({path:'test-results/academy-'+width+'.png',fullPage:true})
+    }
+    await desk.getByRole('button',{name:'다음 주'}).click()
+    await desk.getByText('이 날짜에 등록된 수업이 없습니다.').waitFor()
+    await desk.getByRole('button',{name:'오늘',exact:true}).click()
+    await assigned.waitFor()
+    await desk.getByLabel('소속 학원',{exact:true}).selectOption('s2')
+    await desk.getByText('이 날짜에 등록된 수업이 없습니다.').waitFor()
+    assert.equal(await desk.getByText('이서연 교관',{exact:false}).count(),0)
+    await desk.getByLabel('소속 학원',{exact:true}).selectOption('s1')
+    await assigned.waitFor()
+    office.desk=[]
+    await desk.getByRole('button',{name:'새로고침',exact:true}).click()
+    await desk.getByText('연결된 운영 학원이 없습니다.').waitFor()
+    assert.equal(await desk.locator('article').count(),0)
+    console.log('PASS staff-only access, stale assignment, buffer, responsive week navigation, school switch and revocation')
+
+    adminState.desk=[{...schoolA,duty:'admin'}]
+    adminState.cars=[]
+    await admin.goto(origin+'/academy')
+    await admin.getByRole('button',{name:'차량 관리'}).click()
+    await admin.getByLabel('차량 이름').fill('교육 3호')
+    await admin.getByLabel('교관 등록 차종').selectOption('테스트 차량')
+    await admin.getByRole('button',{name:'차량 등록'}).click()
+    await admin.getByText('교육 3호 · 테스트 차량').waitFor()
+    assert.equal(adminState.cars[0].buffer,20)
+    await admin.getByRole('button',{name:'운행 중지'}).click()
+    await admin.getByRole('button',{name:'운행 재개'}).waitFor()
+    await admin.getByRole('button',{name:'직원 권한'}).click()
+    await admin.getByLabel('회원 연결 ID').fill('99999999-9999-4999-8999-999999999999')
+    const connect=admin.getByRole('button',{name:'직원 연결',exact:true})
+    assert.equal(await connect.isDisabled(),true)
+    await admin.getByRole('checkbox',{name:/소속과 계정/}).check()
+    await connect.click()
+    await admin.getByText('사무실 · 접수 직원').waitFor()
+    await admin.getByRole('button',{name:'권한 해제'}).click()
+    await admin.getByText('접근 가능한 직원 0명').waitFor()
+    assert.equal(adminState.calls.filter(x=>x.name==='dispatch_member').at(-1).payload.expected,'staff-revision')
+    console.log('PASS admin fleet activation, suspension, explicit staff check and revocation with synthetic accounts')
+    assert.deepEqual(errors, [])
     }
     console.log('PASS three signed-in callback and password reset hydration cycles')
     console.log('PASS login retry, persistent profile edit with save failure, non-admin denial and callback return')

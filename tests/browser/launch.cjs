@@ -93,6 +93,7 @@ async function newSession(role) {
     if (path.endsWith('/auth/v1/token')) body = { access_token: token, refresh_token: `fixture-${role}`, token_type: 'bearer', expires_in: exp - Math.floor(testNow.getTime()/1000), expires_at: exp, user }
     else if (path.endsWith('/auth/v1/user')) body = user
     else if (rpc === 'get_booking_academy') body = !linked ? null : { name: '테스트 수업 제공 학원', address: '서울 강남구', public_phone: '02-000-0000', refund_policy: '테스트 환불 안내', booking_allowed: true, snapshot: !!req.postDataJSON().p_booking_id }
+    else if (rpc === 'dispatch_for_coach') body = role === 'instructor' && booking ? [{ id:booking.id, vehicle:'연수 1호', model:'테스트 차량' }] : []
     else if (rpc === 'is_admin') body = role === 'admin'
     else if (rpc === 'yata_get_my_credential') body = 'PRIVATE-TEST-CREDENTIAL'
     else if (rpc === 'yata_save_my_instructor') { savePayload = req.postDataJSON(); Object.assign(instructor, savePayload.profile_data); serviceRegions = instructor.area.split(', ').map(region_name => ({ instructor_id: teacherId, region_name })); body = null }
@@ -351,6 +352,9 @@ async function screenshot(page, name) {
   await teacher.getByRole('button', { name: '확정 예약 취소' }).waitFor()
   await learner.getByRole('button', { name: '예약 상태 새로고침' }).click()
   await learner.locator('.bookingRow .status').getByText('예약 확정', { exact: true }).waitFor()
+  await teacher.getByRole('button',{name:'학원 배차 확인'}).click()
+  await teacher.getByText('배정 차량 · 연수 1호 · 테스트 차량').waitFor()
+  console.log('PASS instructor checks just the assigned car on demand')
   await screenshot(teacher, '02-confirmed-instructor-mobile')
   console.log('PASS independent instructor confirmation → learner refresh; early completion disabled')
   // Exercise learner cancellation without a browser-native confirmation prompt.

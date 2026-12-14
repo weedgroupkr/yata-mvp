@@ -127,7 +127,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 /* Keep white text readable on action buttons, including hover. */
 .primaryBtn, .primarySmall { background: #c4380c; color: white; }
 .primaryBtn:hover:not(:disabled), .primarySmall:hover { background: #a9300b; }
-.inlineInquiry, .partnerLink, .partnerPage .supportLinks a {
+.inlineInquiry, .partnerLink, .partnerPage .supportLinks a:not(.primaryBtn) {
   color: #a8320b; text-decoration: underline; text-underline-offset: .25em; font-weight: 750;
 }
 .lessonHelp, .partnerPage, .skillChoices { word-break: keep-all; overflow-wrap: anywhere; }

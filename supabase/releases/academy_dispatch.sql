@@ -221,7 +221,7 @@ begin
 exception when exclusion_violation then raise exception 'VEHICLE_CONFLICT';
 end $$;
 
--- A school opts into mandatory dispatch when it registers an active fleet.
+-- A school requires dispatch even when its entire registered fleet is temporarily paused.
 -- Preserve the established instructor confirmation and cancellation flow.
 create function yata_private.dispatch_booking_change() returns trigger
 language plpgsql security definer set search_path='' as $$
@@ -232,7 +232,7 @@ begin
       where booking_id=new.id and released_at is null;
   elsif old.status='requested' and new.status='confirmed' then
     select ba.academy_id into school from yata_private.booking_academies ba where ba.booking_id=new.id;
-    if exists(select 1 from yata_private.academy_vehicles where academy_id=school and active)
+    if exists(select 1 from yata_private.academy_vehicles where academy_id=school)
       and not exists(select 1 from yata_private.academy_dispatch d
         join yata_private.academy_vehicles v on v.id=d.vehicle_id and v.academy_id=d.academy_id
         join public.instructors i on i.id=new.instructor_id and btrim(i.vehicle)=v.model
