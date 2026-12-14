@@ -26,6 +26,13 @@ export default function SupportPage() {
         <p className="supportHint">메일 앱이 열리지 않으면 위 주소를 복사해 사용 중인 이메일 서비스에서 보내주세요.</p>
       </section>
 
+      <section className="contentCard" id="schedule" aria-labelledby="schedule-title">
+        <h2 id="schedule-title">연수 일정 문의</h2>
+        <p>원하는 일정이 보이지 않으면 연수 지역과 목적, 희망 요일·시간대를 알려주세요. 지역은 시·군·구까지만 적어주세요.</p>
+        <a className="primaryBtn" href={supportMailto('schedule')}>일정 문의 메일 작성하기</a>
+        <p className="supportHint">메일 앱에서 내용을 확인하고 직접 보내주세요. 일정 문의만으로 예약이 접수되지는 않습니다.</p>
+      </section>
+
       <section className="contentCard" aria-labelledby="booking-help-title">
         <h2 id="booking-help-title">예약 요청과 확정</h2>
         <ol>
@@ -55,7 +62,7 @@ export default function SupportPage() {
 
       <section className="contentCard" aria-labelledby="service-status-title">
         <h2 id="service-status-title">서비스 준비 현황</h2>
-        <p>YA TA는 현재 서비스 준비·테스트 단계입니다. 주식회사 위드(WEED)의 법인 설립과 사업자등록을 진행하고 있으며, 실차 연수 제휴 학원은 확보 전입니다.</p>
+        <p>주식회사 위드그룹은 현재 YA TA 서비스를 준비하고 있습니다. 실차 연수 제휴 학원은 확보 전입니다.</p>
         <p>실제 수업 접수는 교육 제공자와 교관·차량·보험, 지역·가격·일정을 확인한 뒤 안내합니다.</p>
         <div className="supportLinks"><Link href="/terms">이용약관</Link><Link href="/privacy">개인정보처리방침</Link></div>
       </section>

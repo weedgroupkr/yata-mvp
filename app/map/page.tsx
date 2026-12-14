@@ -1,13 +1,14 @@
 'use client'
 
 import Script from 'next/script'
+import Link from 'next/link'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { LocateFixed, MapPin, Search, ShieldCheck } from 'lucide-react'
 import { LocationLink } from '@/components/location-link'
 import { supabase } from '@/lib/supabase'
 import { lessonTypes } from '@/lib/data'
-import { canRequest, isFutureSlot } from '@/lib/booking-time'
+import { canRequest, isFutureSlot, formatLessonDay } from '@/lib/booking-time'
 import { readPages, fetchSlots } from '@/lib/catalog'
 import { readLocation } from '@/lib/location-draft'
 import { matchesServiceRegion } from '@/lib/regions'
@@ -42,10 +43,13 @@ function MapContent() {
   const [purpose, setPurpose] = useState(initialPurpose)
   const [place, setPlace] = useState<Place | null>(null)
   const [searching, setSearching] = useState(false)
-  const [searchFailed, setSearchFailed] = useState(false)
+  const [searchFailed, setSearchFailed] = useState(Boolean(draft || initialQ))
   const [applied, setApplied] = useState('')
   const [message, setMessage] = useState('주소나 동네를 검색하면 해당 지역에서 활동하는 교관을 확인할 수 있습니다.')
-  const [onlyAvailable, setOnlyAvailable] = useState(false)
+  const [onlyAvailable, setOnlyAvailable] = useState(params.get('available') === '1')
+  const requestedDay = params.get('date') || ''
+  const [selectedDay, setSelectedDay] = useState(/^\d{4}-\d{2}-\d{2}$/.test(requestedDay) &&
+    Number.isFinite(Date.parse(requestedDay)) ? requestedDay : '')
   const [now, setNow] = useState(Date.now)
   const local = mapState === 'error' || mapState === 'waiting'
 
@@ -140,8 +144,29 @@ function MapContent() {
   }, [searchFailed, searching, dataError, dataLoading, place, applied, regions, instructors, purpose, byInstructor])
 
   const scheduled = useMemo(() => inArea.filter(i => canRequest(i) && byInstructor.has(i.id)), [inArea, byInstructor])
-  const matched = onlyAvailable ? scheduled : inArea
+  const days = useMemo(() => {
+    const dates = new Set<string>()
+    for (const person of scheduled) {
+      for (const slot of byInstructor.get(person.id) ?? []) dates.add(slot.lesson_date)
+    }
+    return Array.from(dates).sort()
+  }, [scheduled, byInstructor])
+  const daySlots = (id: string) => {
+    const slots = byInstructor.get(id) || []
+    return selectedDay ? slots.filter(slot => slot.lesson_date === selectedDay) : slots
+  }
+  const matched = selectedDay ? scheduled.filter(person => daySlots(person.id).length)
+    : onlyAvailable ? scheduled : inArea
   const noTimes = inArea.length > 0 && !inArea.some(i => byInstructor.has(i.id))
+  const missingDay = Boolean(selectedDay && !days.includes(selectedDay))
+
+  function detailHref(id: string) {
+    const filters = new URLSearchParams()
+    if (purpose) filters.set('purpose', purpose)
+    if (selectedDay) filters.set('date', selectedDay)
+    if (onlyAvailable) filters.set('available', '1')
+    return '/instructors/' + id + (filters.size ? '?' + filters.toString() : '')
+  }
 
   function runSearch(keyword: string) {
     const current = ++version.current
@@ -198,30 +223,37 @@ function MapContent() {
     if (mapState === 'loading') return
     if (typed.current) return
     const keyword = readLocation('map', draft)?.query || initialQ
+    if (draft && !keyword) {
+      setSearchFailed(true)
+      setMessage('이전에 입력한 지역이 만료되었습니다. 지역을 다시 검색해주세요.')
+      return
+    }
     setQuery(keyword)
-    setPurpose(initialPurpose)
     runSearch(keyword.trim())
   }, [mapState, initialQ, initialPurpose, draft])
 
   function editQuery(value: string) {
     typed.current = true
     setQuery(value)
-    if (searching) {
-      version.current++; window.clearTimeout(timeout.current)
-      setSearching(false); setSearchFailed(true); setMessage('지역 검색을 눌러 변경된 지역을 확인해주세요.')
-    }
+    // Hide previous matches immediately so a changed input cannot book the old pickup.
+    version.current++
+    window.clearTimeout(timeout.current)
+    setSearching(false)
+    setPlace(null)
+    setSearchFailed(true)
+    setMessage(value.trim() ? '지역 검색을 눌러 변경한 지역의 교관을 확인하세요.' : '지역 검색을 누르면 모든 지역의 교관이 보입니다.')
   }
 
   return <main className="container section pageTop">
     {KAKAO_KEY && <Script id="kakao-maps-sdk"
       src={'https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + KAKAO_KEY + '&autoload=false&libraries=services'}
       strategy="afterInteractive" onReady={() => setSdkReady(true)} onError={() => setMapState('error')}/>}
-    <div className="pageTitle"><span>YA TA MAP</span><h1>연수받을 지역에서 교관을 찾아보세요</h1>
-      <p><MapPin size={16}/>지역과 연수 목적을 기준으로 방문 가능한 교관을 찾습니다.</p>
+    <div className="pageTitle mapTitle"><h1>내 주변 교관 찾기</h1>
+      <Link href="/instructors" className="catalogMapLink">전체 교관 보기</Link>
     </div>
     <form className="yataMapSearch" onSubmit={e => { e.preventDefault(); runSearch(query.trim()) }}>
       <Search size={19}/>
-      <input value={query} onChange={e => editQuery(e.target.value)} placeholder={local ? '강남구, 분당구, 백현동' : '강남역, 판교역, 역삼동'} aria-label="연수 지역 검색"/>
+      <input type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={e => editQuery(e.target.value)} placeholder={local ? '강남구, 분당구, 백현동' : '강남역, 판교역, 역삼동'} aria-label="연수 지역 검색"/>
       <select value={purpose} onChange={e => setPurpose(e.target.value)} aria-label="연수 목적">
         <option value="">전체 연수</option>
         {Array.from(new Set([...lessonTypes.map(([title]) => title), ...instructors.flatMap(i => i.specialties || [])])).map(title =>
@@ -239,12 +271,35 @@ function MapContent() {
     <div className={'yataMapLayout' + (local ? ' listOnly' : '')}>
       <section className="yataMapResults" id="instructor-results" aria-label="교관 검색 결과">
         <div className="marketMeta">
-          <div><strong>{dataLoading || searching ? '확인 중' : dataError ? '조회 오류' : matched.length + '명'}</strong>{!dataError && !dataLoading && !searching && '의 교관'}</div>
+          <div><strong>{dataLoading || searching ? '확인 중' : dataError ? '조회 오류' : searchFailed ? '지역 검색 안내' : matched.length + '명'}</strong>{!dataError && !dataLoading && !searching && !searchFailed && '의 교관'}</div>
           <span><ShieldCheck size={15}/>활동지역 기준</span>
         </div>
-        <label className="scheduleFilter"><input type="checkbox" checked={onlyAvailable} onChange={e => setOnlyAvailable(e.target.checked)}/> 기본 조건을 갖추고 일정이 있는 교관만</label>
+        <div className="scheduleTools">
+          <label className="scheduleFilter">
+            <input type="checkbox" checked={onlyAvailable || !!selectedDay} onChange={event => {
+              setOnlyAvailable(event.target.checked)
+              if (!event.target.checked) setSelectedDay('')
+            }}/> 일정 있는 교관만
+          </label>
+          {(days.length > 0 || selectedDay) && <label className="scheduleDay">
+            <select aria-label="연수 날짜 필터" value={selectedDay} onChange={e => setSelectedDay(e.target.value)}>
+              <option value="">날짜 전체</option>
+              {missingDay && <option value={selectedDay}>{formatLessonDay(selectedDay)}</option>}
+              {days.map(day => <option key={day} value={day}>{formatLessonDay(day)}</option>)}
+            </select>
+          </label>}
+        </div>
         <p className="yataMapMessage" role="status"><LocateFixed size={15}/>{message}</p>
-        {inArea.length > 0 && !scheduled.length && (
+        {inArea.length > 0 && missingDay && (
+          <section className="scheduleNotice" aria-label="선택한 날짜 안내">
+            <strong role="status">{formatLessonDay(selectedDay)}에 공개된 일정이 없습니다.</strong>
+            <div>
+              <button className="ghostBtn" type="button" onClick={() => setSelectedDay('')}>날짜 필터 해제</button>
+              <Link className="ghostBtn" href="/support#schedule">일정 문의</Link>
+            </div>
+          </section>
+        )}
+        {inArea.length > 0 && !selectedDay && !scheduled.length && (
           <section className="scheduleNotice" aria-label="공개 일정 안내">
             <strong role="status">{noTimes ? '아직 공개된 연수 일정이 없습니다.' : '지금 신청할 수 있는 일정이 없습니다.'}</strong>
             <p>검색 조건에 맞는 교관은 {inArea.length}명입니다. {onlyAvailable
@@ -253,6 +308,7 @@ function MapContent() {
             <div>
               {onlyAvailable && <button type="button" className="ghostBtn" onClick={() => setOnlyAvailable(false)}>일정 필터 해제</button>}
               <button type="button" className="ghostBtn" onClick={() => setRetry(n => n + 1)}>일정 다시 확인</button>
+              <Link className="ghostBtn" href="/support#schedule">일정 문의</Link>
             </div>
           </section>
         )}
@@ -260,21 +316,21 @@ function MapContent() {
           {dataError && <div role="alert" className="bookingError">{dataError}{' '}
             <button type="button" className="ghostBtn" onClick={() => setRetry(n => n + 1)}>다시 불러오기</button></div>}
           {matched.map(i => {
-            const slots = byInstructor.get(i.id) || [], next = slots[0]
-            const href = '/instructors/' + i.id + (purpose ? '?purpose=' + encodeURIComponent(purpose) : '')
-            return <LocationLink href={href} className="yataMapCard" key={i.id}
+            const slots = daySlots(i.id)
+            const next = slots[0]
+            return <LocationLink href={detailHref(i.id)} className="yataMapCard" key={i.id}
               scope={i.id} pickup={place?.address || applied} query={applied}>
               <div><strong>{i.name} 교관</strong><span>{i.area}</span>
                 <small>{(i.specialties || []).slice(0, 3).join(' · ') || '운전 연수'} · {i.vehicle}</small>
-                <small>{next ? '가장 빠른 일정 ' + next.lesson_date + ' ' + next.start_time + ' · ' + slots.length + '개' : '현재 공개된 예약 가능 시간 없음'}</small>
+                <small>{next ? '첫 일정 ' + formatLessonDay(next.lesson_date) + ' ' + next.start_time + ' · ' + slots.length + '개' : '공개 일정 없음'}</small>
               </div>
-              <div className="yataMapPrice"><b>{Number(i.base_price_2h).toLocaleString('ko-KR')}원</b>
+              <div className="yataMapPrice"><small>기본 2시간</small><b>{i.base_price_2h > 0 ? Number(i.base_price_2h).toLocaleString('ko-KR') + '원' : '요금 확인 중'}</b>
                 <span>{!canRequest(i) ? '예약 준비 중' : next ? '일정 확인' : '일정 준비 중'}</span></div>
             </LocationLink>
           })}
           {!dataLoading && !dataError && !searching && !searchFailed && inArea.length === 0 &&
             <div className="yataMapMessage">조건에 맞는 등록 교관이 없습니다. 지역이나 연수 목적을 변경해 보세요.
-              <button type="button" className="ghostBtn" onClick={() => { setQuery(''); setPurpose(''); setOnlyAvailable(false); runSearch('') }}>전체 교관 보기</button>
+              <button type="button" className="ghostBtn" onClick={() => { setQuery(''); setPurpose(''); setSelectedDay(''); setOnlyAvailable(false); runSearch('') }}>전체 교관 보기</button>
             </div>}
         </div>
       </section>

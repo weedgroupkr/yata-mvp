@@ -31,6 +31,7 @@ function BookContent() {
   const [time, setTime] = useState('')
   const [purpose, setPurpose] = useState('')
   const [pickup, setPickup] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
   const [locationHint, setLocationHint] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -71,6 +72,7 @@ function BookContent() {
       }
       const draftId = sp.get('draft') || ''
       const saved = draftId ? readLocation(id, draftId) : null
+      setSearchQuery(saved?.query || '')
       const place = saved?.pickup || sp.get('pickup') || ''
       const missing = Boolean(draftId || sp.get('location') === 'required') && !place
       setPickup(missing ? '' : place || teacher.area)
@@ -136,7 +138,7 @@ function BookContent() {
         return
       }
       if (!user) {
-        const draft = saveLocation(id, pickup.trim())
+        const draft = saveLocation(id, pickup.trim(), searchQuery)
         const params = new URLSearchParams({ instructor: id, purpose, date, time, draft })
         router.push('/login?next=' + encodeURIComponent('/book?' + params.toString()))
         navigating = true
@@ -246,8 +248,9 @@ function BookContent() {
       </button>
       <p className="helper">예약 요청만 접수되며 결제는 진행되지 않습니다. 확정 상태는 내 예약에서 확인해주세요.</p>
     </div>
-    <LocationLink href={'/instructors/' + id + '?purpose=' + encodeURIComponent(purpose)}
-      scope={id} pickup={pickup} className="textLink">← 교관 상세로 돌아가기</LocationLink>
+    <LocationLink href={'/instructors/' + id + '?' + new URLSearchParams({
+      purpose, ...(selected ? { date, time } : {}),
+    }).toString()} scope={id} pickup={pickup} query={searchQuery} className="textLink">← 교관 상세로 돌아가기</LocationLink>
   </main>
 }
 

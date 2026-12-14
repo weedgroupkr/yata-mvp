@@ -61,3 +61,11 @@ export function missingRequirements(instructor: InstructorChecks) {
 export function canRequest(instructor: InstructorChecks) {
   return missingRequirements(instructor).length === 0
 }
+
+const lessonDay = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short',
+})
+
+export function formatLessonDay(date: string) {
+  return lessonDay.format(new Date(date + 'T00:00:00+09:00'))
+}
