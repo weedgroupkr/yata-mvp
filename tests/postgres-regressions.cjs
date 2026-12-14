@@ -7,6 +7,7 @@ const { existsSync, mkdtempSync, writeFileSync, readFileSync, rmSync } = require
 const { join } = require('node:path')
 const { setTimeout: sleep } = require('node:timers/promises')
 const { userInfo } = require('node:os')
+const { verifyRecovery } = require('./postgres/restore.cjs')
 const source = file => readFileSync(join(__dirname, '..', file), 'utf8')
 
 const migrations = [
@@ -21,8 +22,17 @@ function binaries() {
   if (process.platform !== 'linux' || process.getuid() === 0) return
   for (const v of [17, 16, 15, 18, 19]) {
     const p = '/usr/lib/postgresql/' + v + '/bin'
-    if (['initdb','pg_ctl','psql'].every(name => existsSync(join(p, name)))) return p
+    if (['initdb','pg_ctl','psql','pg_dump','pg_restore'].every(name => existsSync(join(p, name)))) return p
   }
+}
+
+function startCluster(run, cluster, socket) {
+  run('initdb', ['-D', cluster, '--no-sync', '--encoding=UTF8', '--locale=C', '--auth-local=peer', '--auth-host=reject'])
+  writeFileSync(join(cluster, 'postgresql.auto.conf'), [
+    "listen_addresses = ''", "unix_socket_directories = '" + socket + "'", 'port = 5432',
+    "statement_timeout = '12s'", "idle_in_transaction_session_timeout = '15s'", 'plpgsql.check_asserts = on', '',
+  ].join('\n'))
+  run('pg_ctl', ['-D', cluster, '-l', join(socket, 'server.log'), '-w', 'start'])
 }
 
 test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, async t => {
@@ -37,18 +47,14 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
   const run = (name, args, input) => execFileSync(join(bin, name), args, {
     cwd: tmp, env, input, encoding: 'utf8', timeout: 18000, stdio: ['pipe','pipe','pipe'],
   })
-  const connection = ['-X', '-qAt', '-h', tmp, '-p', '5432', '-U', userInfo().username,
-    '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-f', '-']
+  const connect = socket => ['-h', socket, '-p', '5432', '-U', userInfo().username, '-d', 'postgres', '--no-password']
+  const psqlArgs = socket => ['-X', '-qAt', ...connect(socket), '-v', 'ON_ERROR_STOP=1', '-f', '-']
+  const connection = psqlArgs(tmp)
   const sql = stmt => run('psql', connection, stmt + '\n').trim()
   const audit = source('supabase/checks/yata-readonly.sql').trim().replace(/;$/, '')
   let started = false
   try {
-    run('initdb', ['-D', cluster, '--no-sync', '--encoding=UTF8', '--locale=C', '--auth-local=peer', '--auth-host=reject'])
-    writeFileSync(join(cluster, 'postgresql.auto.conf'), [
-      "listen_addresses = ''", "unix_socket_directories = '" + tmp + "'", 'port = 5432',
-      "statement_timeout = '12s'", "idle_in_transaction_session_timeout = '15s'", 'plpgsql.check_asserts = on', '',
-    ].join('\n'))
-    run('pg_ctl', ['-D', cluster, '-l', join(tmp, 'server.log'), '-w', 'start'])
+    startCluster(run, cluster, tmp)
     started = true
     assert.equal(sql("select current_setting('data_directory')"), cluster)
     assert.equal(sql("select current_setting('listen_addresses')"), '')
@@ -192,6 +198,23 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
         assert.equal(sql("select count(*) from yata_private.booking_events where event_type='created'"), '1')
       } finally {
         for (const session of [a, b]) if (session && session.p.exitCode === null) session.p.kill()
+      }
+    })
+    await t.test('backup restores booking and lesson records, access rules and history in a fresh cluster', drill => {
+      const socket = mkdtempSync(join(tmp, 'restore-'))
+      const data = join(socket, 'data')
+      startCluster(run, data, socket)
+      try {
+        const restoredSql = stmt => run('psql', psqlArgs(socket), stmt + '\n').trim()
+        assert.equal(restoredSql("select current_setting('data_directory')"), data)
+        assert.equal(restoredSql("select current_setting('listen_addresses')"), '')
+        const tableCount = verifyRecovery({
+          sourceSql: sql, restoredSql, run, dumpArgs: connect(tmp), restoreArgs: connect(socket),
+          archive: join(tmp, 'synthetic.dump'),
+        })
+        drill.diagnostic(tableCount + ' synthetic tables matched across two independent clusters')
+      } finally {
+        run('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop'])
       }
     })
   } finally {
