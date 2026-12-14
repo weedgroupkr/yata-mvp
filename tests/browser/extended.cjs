@@ -47,7 +47,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       else if (name === 'admin_assign_academy') { state.academyId = payload.target_academy_id; body = null }
       else if (name === 'admin_academy_monthly') body = state.academy ? [{ id: state.academy.id, name: state.academy.name, total: 0, requested: 0, confirmed: 0, completed: 0, cancelled: 0, completed_amount: 0 }] : []
       else if (name === 'is_admin') body = state.role === 'admin'
-      else if (name === 'instructors') body = url.searchParams.has('id') || url.searchParams.has('user_id') ? (state.hasInstructor ? state.instructor : null) : [state.instructor]
+      else if (name === 'instructors') body = url.searchParams.has('id') || url.searchParams.has('user_id') ? (state.hasInstructor ? state.instructor : null) : (state.directory ?? [state.instructor])
       else if (name === 'instructor_service_regions') body = [{ instructor_id: instructor.id, region_name: '서울 강남' }]
       else if (name === 'instructor_availability') {
         if (method === 'POST') state.slots = payload.map((slot, index) => ({ ...slot, id: `fixture-slot-${index}` }))
@@ -88,6 +88,80 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.getByText('해당 교관을 찾을 수 없습니다.', { exact: true }).waitFor()
     guestState.hasInstructor = true
     console.log('PASS public pages, mobile width, missing instructor/booking parameters and anonymous route guards')
+
+    guestState.slots = [
+      { instructor_id: instructor.id, lesson_date: '2030-06-15', start_time: '09:00' },
+      { instructor_id: instructor.id, lesson_date: '2030-06-16', start_time: '10:00' },
+      { instructor_id: instructor.id, lesson_date: '2030-06-17', start_time: '11:00' },
+      { instructor_id: instructor.id, lesson_date: '2030-06-17', start_time: '16:00' },
+    ]
+    await guest.goto(origin)
+    await guest.locator('.instructorCard').filter({ hasText: '10:00' }).waitFor()
+    assert.match(await guest.locator('.instructorCard').innerText(), /90,000원/)
+    const find = guest.getByRole('button', { name: '교관 찾기', exact: true })
+    for (const width of [320, 390, 768, 1366]) {
+      await guest.setViewportSize({ width, height: 844 })
+      const metrics = await find.evaluate(button => ({
+        width: document.documentElement.scrollWidth, height: button.offsetHeight,
+        bg: getComputedStyle(button).backgroundColor, text: getComputedStyle(button).color,
+      }))
+      assert.ok(metrics.width <= width, 'homepage must fit ' + width)
+      assert.ok(metrics.height >= 44)
+      assert.notEqual(metrics.bg, 'rgba(0, 0, 0, 0)', 'search button must have a visible background')
+      assert.notEqual(metrics.bg, metrics.text)
+    }
+    assert.ok(await guest.locator('main img').first().evaluate(img => img.complete && img.naturalWidth > 0))
+    await guest.setViewportSize({ width: 390, height: 844 })
+    await guest.getByLabel('연수 지역', { exact: true }).fill('강남역')
+    await guest.getByRole('link', { name: '주차', exact: true }).click()
+    await guest.locator('.yataMapSelected').getByText(/강남대로/).waitFor()
+    assert.ok(!decodeURIComponent(guest.url()).includes('강남역'))
+    assert.equal(await guest.getByLabel('연수 목적').inputValue(), '주차')
+    await guest.getByLabel('연수 지역 검색').fill('판교역')
+    assert.equal(await guest.locator('.yataMapCard').count(), 0, 'edits must hide stale pickup links')
+    assert.equal(await guest.locator('.yataMapSelected').count(), 0)
+    console.log('PASS visible homepage action at four widths, earliest future price card, private region shortcuts and stale result removal')
+
+    await guest.getByRole('button', { name: '강남구', exact: true }).click()
+    const dayFilter = guest.getByLabel('연수 날짜 필터')
+    await dayFilter.selectOption('2030-06-17')
+    await guest.locator('.yataMapCard').filter({ hasText: '11:00' }).click()
+    await guest.getByRole('button', { name: '16:00', exact: true }).click()
+    const bookingLink = guest.getByRole('link', { name: '이 교관에게 예약 요청' })
+    await bookingLink.click()
+    assert.equal(await guest.getByLabel('가능 날짜').inputValue(), '2030-06-17')
+    assert.equal(await guest.getByLabel('가능 시간').inputValue(), '16:00')
+    assert.equal(await guest.getByLabel('시작 장소', { exact: true }).inputValue(), '서울 강남구')
+    assert.ok(!decodeURIComponent(guest.url()).includes('강남구'))
+    await guest.getByRole('link', { name: /교관 상세로 돌아가기/ }).click()
+    await guest.getByRole('button', { name: '16:00', pressed: true }).waitFor()
+    await guest.getByRole('link', { name: '검색 결과로' }).click()
+    await guest.locator('.yataMapCard').waitFor()
+    assert.equal(await dayFilter.inputValue(), '2030-06-17')
+    guestState.slots = guestState.slots.filter(slot => slot.lesson_date !== '2030-06-17')
+    await guest.locator('.yataMapCard').click()
+    await guest.getByText('선택했던 일정이 마감되었습니다.', { exact: false }).waitFor()
+    assert.equal(await bookingLink.count(), 0)
+    await guest.getByLabel('연수 날짜', { exact: true }).selectOption('2030-06-16')
+    await bookingLink.waitFor()
+    console.log('PASS filtered day and time reach booking, survive return, and require reselection after closure')
+
+    const second = { ...instructor, id: '55555555-5555-4555-8555-555555555551', base_price_2h: 70000, name: '추가 교관' }
+    guestState.directory = [guestState.instructor, second]
+    await guest.goto(origin + '/instructors')
+    await guest.locator('.instructorCard').filter({ hasText: '10:00' }).waitFor()
+    await guest.getByLabel('교관 정렬').selectOption('price')
+    assert.match(await guest.locator('.instructorCard').first().innerText(), /70,000원/)
+    await guest.getByLabel('교관 정렬').selectOption('schedule')
+    assert.match(await guest.locator('.instructorCard').first().innerText(), /90,000원/)
+    guestState.directory = null
+    guestState.fail = 'instructor_availability'
+    await guest.goto(origin)
+    await guest.locator('.instructorCard').getByText('상세에서 일정 다시 확인', { exact: false }).waitFor()
+    assert.match(await guest.locator('.instructorCard').innerText(), /90,000원/)
+    guestState.fail = ''
+    guestState.slots = []
+    console.log('PASS directory price and schedule sorting and profile visibility during schedule errors')
 
     await guest.goto(origin + '/map')
     assert.equal(await guest.locator('.mobileLogin').isVisible(), true)
@@ -381,6 +455,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.getByText('아직 공개된 연수 일정이 없습니다.', { exact: true }).waitFor()
     assert.equal(await guest.getByText('조건에 맞는 등록 교관이 없습니다.', { exact: false }).count(), 0)
     assert.equal(await guest.locator('.yataMapCard').count(), 0)
+    assert.equal(await guest.getByRole('link', { name: '일정 문의', exact: true }).getAttribute('href'), '/support#schedule')
     await guest.getByRole('button', { name: '일정 필터 해제' }).click()
     await guest.locator('.yataMapCard').waitFor()
     assert.equal(await guest.getByLabel('연수 지역 검색').inputValue(), '강남구')

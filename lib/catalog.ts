@@ -18,12 +18,13 @@ export async function readPages<T>(
   }
 }
 
-export async function fetchSlots(signal: AbortSignal, instructorId?: string) {
+export async function fetchSlots(signal: AbortSignal, instructorId?: string | string[]) {
   const day = koreaToday()
   const rows = await readPages<{ instructor_id: string; lesson_date: string; start_time: string }>((from, to) => {
     let query = supabase.from('instructor_availability').select('instructor_id,lesson_date,start_time')
       .eq('is_available', true).gte('lesson_date', day)
-    if (instructorId) query = query.eq('instructor_id', instructorId)
+    if (Array.isArray(instructorId)) query = query.in('instructor_id', instructorId)
+    else if (instructorId) query = query.eq('instructor_id', instructorId)
     return query.order('lesson_date').order('start_time').order('instructor_id')
       .range(from, to).abortSignal(signal)
   }, signal)
