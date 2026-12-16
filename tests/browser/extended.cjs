@@ -536,7 +536,8 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await admin.getByLabel('고객용 전화번호', { exact: true }).fill('02-000-0000')
     await admin.getByLabel('사업자등록번호', { exact: true }).fill('000-00-00000')
     await admin.getByLabel('MOU 체결일', { exact: true }).fill('2030-06-01')
-    await admin.getByLabel('고객에게 보여줄 취소·환불 안내').fill('테스트 학원 취소 안내입니다.')
+    const refundExample = '테스트 학원 취소 안내입니다.'
+    await admin.getByLabel('고객에게 보여줄 취소·환불 안내').fill(refundExample)
     await admin.getByLabel('학원 등록·교육 제공 자격 자료 확인').check()
     await admin.getByLabel('해당 연수의 차량·보험 적용 자료 확인').check()
     await admin.getByLabel('운영 상태', { exact: true }).selectOption('active')
@@ -546,7 +547,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await admin.getByText('수강생에게 보이는 학원 정보 미리보기',{exact:true}).click()
     const previewText=await admin.getByRole('group',{name:'수강생 공개 항목'}).innerText()
     assert.match(previewText,/테스트 제휴 학원/)
-    assert.match(previewText,/테스트 환불 기준/)
+    assert.ok(previewText.includes(refundExample),'preview matches the public policy entered in the form')
     assert.doesNotMatch(previewText,/운영자 전용 예시|staff@example|000-00-00000/)
     assert.equal(await academySave.isEnabled(),true)
     await academySave.click()
@@ -557,6 +558,9 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await admin.getByText('교관의 학원 연결을 저장했습니다.', { exact: true }).waitFor()
     const inspectLesson=admin.getByRole('button',{name:'테스트 제휴 학원 첫 수업 점검'})
     await inspectLesson.waitFor()
+    await center.getByText('학원 목록 연결 정상',{exact:false}).waitFor()
+    const priorVisibility=adminState.instructor.active
+    adminState.instructor.active=false
     const beforeInspect=adminState.calls.length
     await inspectLesson.click()
     await admin.getByText('공개 교관 0명',{exact:false}).waitFor()
@@ -578,7 +582,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await openPreview.count(),0)
     assert.equal(adminState.calls.slice(beforeInspect).filter(x=>x.method!=='GET').length,0)
     adminState.fail=''
-    adminState.instructor.active=false
+    adminState.instructor.active=priorVisibility
     console.log('PASS activation checklist, confidential-field exclusion, public schedule at expiry and read-only readiness checks')
     await admin.getByRole('button', { name: '월간 실적 조회', exact: true }).click()
     await admin.getByRole('table').waitFor()
