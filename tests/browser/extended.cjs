@@ -174,7 +174,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.getByText('연결된 제휴 학원 정보가 없습니다.', { exact: false }).waitFor()
     assert.equal(await guest.getByRole('button', { name: '예약 요청하기', exact: true }).isDisabled(), true)
     console.log('PASS unlinked provider cannot book by direct URL or detail page')
-    guestState.academy = { name: '예시 학원', status: 'active' }
+    guestState.academy = { name: '예시 학원', status: 'active', refund_policy: '가상 학원 환불 규정' }
     guestState.academyId = 'test-partner'
     await guest.goto(origin)
     await guest.locator('.instructorCard').filter({ hasText: '10:00' }).waitFor()
@@ -260,6 +260,64 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.match(await guest.locator('.instructorCard').first().innerText(), /70,000원/)
     await guest.getByLabel('교관 정렬').selectOption('schedule')
     assert.match(await guest.locator('.instructorCard').first().innerText(), /90,000원/)
+    const readCount=()=>guestState.calls.filter(c=>c.name==='get_booking_academy').length
+    const readsBeforeComparison=readCount()
+    const firstPick=guest.getByRole('button',{name:instructor.name+' 비교 선택',exact:true})
+    const secondPick=guest.getByRole('button',{name:second.name+' 비교 선택',exact:true})
+    const openComparison=guest.getByRole('button',{name:'비교표 열기'})
+    await firstPick.click()
+    assert.equal(await openComparison.isDisabled(),true)
+    await secondPick.click()
+    assert.equal(readCount(),readsBeforeComparison)
+    const scheduledOnly=guest.getByLabel('공개 일정 있는 교관만')
+    await scheduledOnly.check()
+    assert.equal(await guest.locator('.instructorCard').count(),1)
+    await openComparison.click()
+    const compare=guest.getByRole('dialog',{name:'교관 2명 비교'})
+    await compare.getByText('예시 학원',{exact:true}).first().waitFor()
+    assert.equal(readCount()-readsBeforeComparison,2)
+    assert.match(await compare.innerText(),/90,000원/)
+    assert.match(await compare.innerText(),/70,000원/)
+    assert.match(await compare.innerText(),/공개 일정 없음/)
+    await compare.getByText('규정 보기',{exact:true}).first().click()
+    await compare.getByText('가상 학원 환불 규정',{exact:true}).first().waitFor()
+    for (const width of [320,390,1366]) {
+      await guest.setViewportSize({width,height:844})
+      assert.equal(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'comparison width '+width)
+      assert.equal(await compare.evaluate(node=>node.scrollWidth<=node.clientWidth+1),true,'dialog fits '+width)
+      if (width!==320) await guest.screenshot({path:'test-results/compare-'+width+'.png'})
+    }
+    await guest.setViewportSize({width:390,height:844})
+    guestState.fail='get_booking_academy'
+    await compare.getByRole('button',{name:'일정·학원 다시 확인'}).click()
+    await compare.getByRole('alert').waitFor()
+    assert.equal(await compare.getByText('예시 학원',{exact:true}).count(),0)
+    guestState.fail=''
+    await compare.getByRole('button',{name:'일정·학원 다시 확인'}).click()
+    await compare.getByText('예시 학원',{exact:true}).first().waitFor()
+    await guest.keyboard.press('Escape')
+    await compare.waitFor({state:'detached'})
+    await guest.reload()
+    await firstPick.waitFor()
+    assert.equal(await firstPick.getAttribute('aria-pressed'),'true')
+    assert.equal(await secondPick.getAttribute('aria-pressed'),'true')
+    const third={...second,id:'55555555-5555-4555-8555-555555555553',name:'세번째'}
+    const fourth={...second,id:'55555555-5555-4555-8555-555555555554',name:'네번째'}
+    guestState.directory=[guestState.instructor,second,third,fourth]
+    await guest.reload()
+    await guest.getByRole('button',{name:'세번째 비교 선택'}).click()
+    assert.equal(await guest.getByRole('button',{name:'네번째 비교 선택'}).isDisabled(),true)
+    await openComparison.click()
+    await guest.getByRole('dialog',{name:'교관 3명 비교'}).getByText('예시 학원',{exact:true}).first().waitFor()
+    await guest.getByRole('button',{name:'비교표 닫기'}).click()
+    guestState.directory=[guestState.instructor,fourth]
+    await guest.reload()
+    await firstPick.waitFor()
+    assert.equal(await openComparison.isDisabled(),true)
+    assert.equal(await secondPick.count(),0)
+    await firstPick.click()
+    assert.equal(await guest.evaluate(()=>sessionStorage.getItem('yata:compare:v1')),null)
+    console.log('PASS comparison selection cap, fresh academy and schedule, keyboard, compact screens and withdrawn profiles')
     guestState.directory = null
     guestState.fail = 'instructor_availability'
     await guest.goto(origin)
