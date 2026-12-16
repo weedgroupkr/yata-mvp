@@ -18,6 +18,7 @@ export default function PartnersPage() {
       <p>학습자는 지역과 목표에 맞는 수업을 찾고, 학원은 소속 교관과 함께 제공할 수 있는 일정을 정합니다.</p>
       <div className="supportLinks">
         <a className="primaryBtn" href={supportMailto('partner')}>제휴 문의 메일 작성하기</a>
+        <Link className="ghostBtn" href="/partners/pilot">첫 수업 제휴안 보기</Link>
         <Link className="ghostBtn" href="/academy">학원 센터 열기</Link>
       </div>
       <p className="helper">메일 앱에서 직접 보내주세요. 문의만으로 제휴가 체결되거나 수업이 공개되지는 않습니다.</p>
