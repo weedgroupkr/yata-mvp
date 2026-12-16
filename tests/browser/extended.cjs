@@ -68,6 +68,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
         body=null
       }
       else if (name === 'is_admin') body = state.role === 'admin'
+      else if (name === 'instructors' && url.searchParams.get('id')?.startsWith('in.')) body = state.instructor.active ? [state.instructor] : []
       else if (name === 'instructors') body = url.searchParams.has('id') || url.searchParams.has('user_id') ? (state.hasInstructor ? state.instructor : null) : (state.directory ?? [state.instructor])
       else if (name === 'instructor_service_regions') body = [{ instructor_id: instructor.id, region_name: '서울 강남' }]
       else if (name === 'instructor_availability') {
@@ -521,7 +522,16 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await center.locator('a[href*="supabase.com"]').count(),0)
     assert.equal(adminState.calls.filter(x=>x.name?.startsWith('dispatch_') && x.name!=='dispatch_schools').length,0)
     console.log('PASS admin readiness recovers without writes and blocks setup on the wrong project')
+    const academySave = admin.getByRole('button',{name:'학원 저장',exact:true})
+    assert.equal(await academySave.isDisabled(),true)
     await admin.getByLabel('학원명', { exact: true }).fill('테스트 제휴 학원')
+    assert.equal(await academySave.isEnabled(),true,'a draft can be saved with a name')
+    await admin.getByLabel('운영 상태',{exact:true}).selectOption('active')
+    assert.equal(await academySave.isDisabled(),true,'incomplete operation must not submit')
+    await admin.getByRole('button',{name:'학원 주소',exact:true}).click()
+    assert.equal(await admin.getByLabel('학원 주소',{exact:true}).evaluate(e=>e===document.activeElement),true)
+    await admin.getByLabel('운영 메모 · 관리자만 확인').fill('운영자 전용 예시')
+    await admin.getByLabel('운영 담당자 이메일').fill('staff@example.invalid')
     await admin.getByLabel('학원 주소', { exact: true }).fill('서울 강남구')
     await admin.getByLabel('고객용 전화번호', { exact: true }).fill('02-000-0000')
     await admin.getByLabel('사업자등록번호', { exact: true }).fill('000-00-00000')
@@ -530,11 +540,46 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await admin.getByLabel('학원 등록·교육 제공 자격 자료 확인').check()
     await admin.getByLabel('해당 연수의 차량·보험 적용 자료 확인').check()
     await admin.getByLabel('운영 상태', { exact: true }).selectOption('active')
-    await admin.getByRole('button', { name: '학원 저장', exact: true }).click()
+    await admin.getByLabel('계약 종료일 · 선택').fill('2030-06-14')
+    assert.equal(await academySave.isDisabled(),true)
+    await admin.getByLabel('계약 종료일 · 선택').fill('2030-06-17')
+    await admin.getByText('수강생에게 보이는 학원 정보 미리보기',{exact:true}).click()
+    const previewText=await admin.getByRole('group',{name:'수강생 공개 항목'}).innerText()
+    assert.match(previewText,/테스트 제휴 학원/)
+    assert.match(previewText,/테스트 환불 기준/)
+    assert.doesNotMatch(previewText,/운영자 전용 예시|staff@example|000-00-00000/)
+    assert.equal(await academySave.isEnabled(),true)
+    await academySave.click()
+    await admin.getByRole('link',{name:'소속 교관 연결',exact:true}).waitFor()
     await admin.getByText('제휴 학원을 저장했습니다.', { exact: true }).waitFor()
     await admin.getByLabel(instructor.name + ' 소속 학원', { exact: true }).selectOption(adminState.academy.id)
     await admin.getByRole('button', { name: '연결 저장', exact: true }).click()
     await admin.getByText('교관의 학원 연결을 저장했습니다.', { exact: true }).waitFor()
+    const inspectLesson=admin.getByRole('button',{name:'테스트 제휴 학원 첫 수업 점검'})
+    await inspectLesson.waitFor()
+    const beforeInspect=adminState.calls.length
+    await inspectLesson.click()
+    await admin.getByText('공개 교관 0명',{exact:false}).waitFor()
+    adminState.instructor.active=true
+    adminState.slots=[{instructor_id:instructor.id,lesson_date:'2030-06-18',start_time:'15:00'}]
+    await inspectLesson.click()
+    await admin.getByText('공개 교관 1명',{exact:false}).waitFor()
+    await admin.getByText('계약 기간 안에 공개한 미래 일정이 없습니다.',{exact:false}).waitFor()
+    adminState.slots.push({instructor_id:instructor.id,lesson_date:'2030-06-17',start_time:'15:00'})
+    await inspectLesson.click()
+    const openPreview=admin.getByRole('link',{name:'수강생 화면 확인 →'})
+    await openPreview.waitFor()
+    assert.match(await openPreview.getAttribute('href'),/date=2030-06-17&time=15%3A00/)
+    await admin.getByText('계약 기간 내 공개 일정 1건',{exact:false}).waitFor()
+    await admin.screenshot({path:'test-results/first-lesson-ready.png',fullPage:true})
+    adminState.fail='instructor_availability'
+    await inspectLesson.click()
+    await admin.getByText('공개 정보나 일정을 불러오지 못했습니다.',{exact:false}).waitFor()
+    assert.equal(await openPreview.count(),0)
+    assert.equal(adminState.calls.slice(beforeInspect).filter(x=>x.method!=='GET').length,0)
+    adminState.fail=''
+    adminState.instructor.active=false
+    console.log('PASS activation checklist, confidential-field exclusion, public schedule at expiry and read-only readiness checks')
     await admin.getByRole('button', { name: '월간 실적 조회', exact: true }).click()
     await admin.getByRole('table').waitFor()
     assert.equal(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
