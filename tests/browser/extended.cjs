@@ -68,6 +68,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
         body=null
       }
       else if (name === 'is_admin') body = state.role === 'admin'
+      else if (name === 'instructors' && url.searchParams.get('id')?.startsWith('in.')) body = state.instructor.active ? [state.instructor] : []
       else if (name === 'instructors') body = url.searchParams.has('id') || url.searchParams.has('user_id') ? (state.hasInstructor ? state.instructor : null) : (state.directory ?? [state.instructor])
       else if (name === 'instructor_service_regions') body = [{ instructor_id: instructor.id, region_name: '서울 강남' }]
       else if (name === 'instructor_availability') {
@@ -174,7 +175,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.getByText('연결된 제휴 학원 정보가 없습니다.', { exact: false }).waitFor()
     assert.equal(await guest.getByRole('button', { name: '예약 요청하기', exact: true }).isDisabled(), true)
     console.log('PASS unlinked provider cannot book by direct URL or detail page')
-    guestState.academy = { name: '예시 학원', status: 'active' }
+    guestState.academy = { name: '예시 학원', status: 'active', refund_policy: '가상 학원 환불 규정' }
     guestState.academyId = 'test-partner'
     await guest.goto(origin)
     await guest.locator('.instructorCard').filter({ hasText: '10:00' }).waitFor()
@@ -260,6 +261,64 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.match(await guest.locator('.instructorCard').first().innerText(), /70,000원/)
     await guest.getByLabel('교관 정렬').selectOption('schedule')
     assert.match(await guest.locator('.instructorCard').first().innerText(), /90,000원/)
+    const readCount=()=>guestState.calls.filter(c=>c.name==='get_booking_academy').length
+    const readsBeforeComparison=readCount()
+    const firstPick=guest.getByRole('button',{name:instructor.name+' 비교 선택',exact:true})
+    const secondPick=guest.getByRole('button',{name:second.name+' 비교 선택',exact:true})
+    const openComparison=guest.getByRole('button',{name:'비교표 열기'})
+    await firstPick.click()
+    assert.equal(await openComparison.isDisabled(),true)
+    await secondPick.click()
+    assert.equal(readCount(),readsBeforeComparison)
+    const scheduledOnly=guest.getByLabel('공개 일정 있는 교관만')
+    await scheduledOnly.check()
+    assert.equal(await guest.locator('.instructorCard').count(),1)
+    await openComparison.click()
+    const compare=guest.getByRole('dialog',{name:'교관 2명 비교'})
+    await compare.getByText('예시 학원',{exact:true}).first().waitFor()
+    assert.equal(readCount()-readsBeforeComparison,2)
+    assert.match(await compare.innerText(),/90,000원/)
+    assert.match(await compare.innerText(),/70,000원/)
+    assert.match(await compare.innerText(),/공개 일정 없음/)
+    await compare.getByText('규정 보기',{exact:true}).first().click()
+    await compare.getByText('가상 학원 환불 규정',{exact:true}).first().waitFor()
+    for (const width of [320,390,1366]) {
+      await guest.setViewportSize({width,height:844})
+      assert.equal(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'comparison width '+width)
+      assert.equal(await compare.evaluate(node=>node.scrollWidth<=node.clientWidth+1),true,'dialog fits '+width)
+      if (width!==320) await guest.screenshot({path:'test-results/compare-'+width+'.png'})
+    }
+    await guest.setViewportSize({width:390,height:844})
+    guestState.fail='get_booking_academy'
+    await compare.getByRole('button',{name:'일정·학원 다시 확인'}).click()
+    await compare.getByRole('alert').waitFor()
+    assert.equal(await compare.getByText('예시 학원',{exact:true}).count(),0)
+    guestState.fail=''
+    await compare.getByRole('button',{name:'일정·학원 다시 확인'}).click()
+    await compare.getByText('예시 학원',{exact:true}).first().waitFor()
+    await guest.keyboard.press('Escape')
+    await compare.waitFor({state:'detached'})
+    await guest.reload()
+    await firstPick.waitFor()
+    assert.equal(await firstPick.getAttribute('aria-pressed'),'true')
+    assert.equal(await secondPick.getAttribute('aria-pressed'),'true')
+    const third={...second,id:'55555555-5555-4555-8555-555555555553',name:'세번째'}
+    const fourth={...second,id:'55555555-5555-4555-8555-555555555554',name:'네번째'}
+    guestState.directory=[guestState.instructor,second,third,fourth]
+    await guest.reload()
+    await guest.getByRole('button',{name:'세번째 비교 선택'}).click()
+    assert.equal(await guest.getByRole('button',{name:'네번째 비교 선택'}).isDisabled(),true)
+    await openComparison.click()
+    await guest.getByRole('dialog',{name:'교관 3명 비교'}).getByText('예시 학원',{exact:true}).first().waitFor()
+    await guest.getByRole('button',{name:'비교표 닫기'}).click()
+    guestState.directory=[guestState.instructor,fourth]
+    await guest.reload()
+    await firstPick.waitFor()
+    assert.equal(await openComparison.isDisabled(),true)
+    assert.equal(await secondPick.count(),0)
+    await firstPick.click()
+    assert.equal(await guest.evaluate(()=>sessionStorage.getItem('yata:compare:v1')),null)
+    console.log('PASS comparison selection cap, fresh academy and schedule, keyboard, compact screens and withdrawn profiles')
     guestState.directory = null
     guestState.fail = 'instructor_availability'
     await guest.goto(origin)
@@ -463,20 +522,68 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await center.locator('a[href*="supabase.com"]').count(),0)
     assert.equal(adminState.calls.filter(x=>x.name?.startsWith('dispatch_') && x.name!=='dispatch_schools').length,0)
     console.log('PASS admin readiness recovers without writes and blocks setup on the wrong project')
+    const academySave = admin.getByRole('button',{name:'학원 저장',exact:true})
+    assert.equal(await academySave.isDisabled(),true)
     await admin.getByLabel('학원명', { exact: true }).fill('테스트 제휴 학원')
+    assert.equal(await academySave.isEnabled(),true,'a draft can be saved with a name')
+    await admin.getByLabel('운영 상태',{exact:true}).selectOption('active')
+    assert.equal(await academySave.isDisabled(),true,'incomplete operation must not submit')
+    await admin.getByRole('button',{name:'학원 주소',exact:true}).click()
+    assert.equal(await admin.getByLabel('학원 주소',{exact:true}).evaluate(e=>e===document.activeElement),true)
+    await admin.getByLabel('운영 메모 · 관리자만 확인').fill('운영자 전용 예시')
+    await admin.getByLabel('운영 담당자 이메일').fill('staff@example.invalid')
     await admin.getByLabel('학원 주소', { exact: true }).fill('서울 강남구')
     await admin.getByLabel('고객용 전화번호', { exact: true }).fill('02-000-0000')
     await admin.getByLabel('사업자등록번호', { exact: true }).fill('000-00-00000')
     await admin.getByLabel('MOU 체결일', { exact: true }).fill('2030-06-01')
-    await admin.getByLabel('고객에게 보여줄 취소·환불 안내').fill('테스트 학원 취소 안내입니다.')
+    const refundExample = '테스트 학원 취소 안내입니다.'
+    await admin.getByLabel('고객에게 보여줄 취소·환불 안내').fill(refundExample)
     await admin.getByLabel('학원 등록·교육 제공 자격 자료 확인').check()
     await admin.getByLabel('해당 연수의 차량·보험 적용 자료 확인').check()
     await admin.getByLabel('운영 상태', { exact: true }).selectOption('active')
-    await admin.getByRole('button', { name: '학원 저장', exact: true }).click()
+    await admin.getByLabel('계약 종료일 · 선택').fill('2030-06-14')
+    assert.equal(await academySave.isDisabled(),true)
+    await admin.getByLabel('계약 종료일 · 선택').fill('2030-06-17')
+    await admin.getByText('수강생에게 보이는 학원 정보 미리보기',{exact:true}).click()
+    const previewText=await admin.getByRole('group',{name:'수강생 공개 항목'}).innerText()
+    assert.match(previewText,/테스트 제휴 학원/)
+    assert.ok(previewText.includes(refundExample),'preview matches the public policy entered in the form')
+    assert.doesNotMatch(previewText,/운영자 전용 예시|staff@example|000-00-00000/)
+    assert.equal(await academySave.isEnabled(),true)
+    await academySave.click()
+    await admin.getByRole('link',{name:'소속 교관 연결',exact:true}).waitFor()
     await admin.getByText('제휴 학원을 저장했습니다.', { exact: true }).waitFor()
     await admin.getByLabel(instructor.name + ' 소속 학원', { exact: true }).selectOption(adminState.academy.id)
     await admin.getByRole('button', { name: '연결 저장', exact: true }).click()
     await admin.getByText('교관의 학원 연결을 저장했습니다.', { exact: true }).waitFor()
+    const inspectLesson=admin.getByRole('button',{name:'테스트 제휴 학원 첫 수업 점검'})
+    await inspectLesson.waitFor()
+    await center.getByText('학원 목록 연결 정상',{exact:false}).waitFor()
+    const priorVisibility=adminState.instructor.active
+    adminState.instructor.active=false
+    const beforeInspect=adminState.calls.length
+    await inspectLesson.click()
+    await admin.getByText('공개 교관 0명',{exact:false}).waitFor()
+    adminState.instructor.active=true
+    adminState.slots=[{instructor_id:instructor.id,lesson_date:'2030-06-18',start_time:'15:00'}]
+    await inspectLesson.click()
+    await admin.getByText('공개 교관 1명',{exact:false}).waitFor()
+    await admin.getByText('계약 기간 안에 공개한 미래 일정이 없습니다.',{exact:false}).waitFor()
+    adminState.slots.push({instructor_id:instructor.id,lesson_date:'2030-06-17',start_time:'15:00'})
+    await inspectLesson.click()
+    const openPreview=admin.getByRole('link',{name:'수강생 화면 확인 →'})
+    await openPreview.waitFor()
+    assert.match(await openPreview.getAttribute('href'),/date=2030-06-17&time=15%3A00/)
+    await admin.getByText('계약 기간 내 공개 일정 1건',{exact:false}).waitFor()
+    await admin.screenshot({path:'test-results/first-lesson-ready.png',fullPage:true})
+    adminState.fail='instructor_availability'
+    await inspectLesson.click()
+    await admin.getByText('공개 정보나 일정을 불러오지 못했습니다.',{exact:false}).waitFor()
+    assert.equal(await openPreview.count(),0)
+    assert.equal(adminState.calls.slice(beforeInspect).filter(x=>x.method!=='GET').length,0)
+    adminState.fail=''
+    adminState.instructor.active=priorVisibility
+    console.log('PASS activation checklist, confidential-field exclusion, public schedule at expiry and read-only readiness checks')
     await admin.getByRole('button', { name: '월간 실적 조회', exact: true }).click()
     await admin.getByRole('table').waitFor()
     assert.equal(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)

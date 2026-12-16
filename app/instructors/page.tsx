@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react'
 import { EmptyLessons } from '@/components/empty-lessons'
 import Link from 'next/link'
 import { MapPin, Search, SlidersHorizontal } from 'lucide-react'
-import { InstructorCard } from '@/components/instructor-card'
+import { InstructorResults } from './compare'
+import styles from './compare.module.css'
 import { useInstructorCards, type InstructorSummary } from '@/lib/use-instructor-cards'
 import { canRequest } from '@/lib/booking-time'
 import { matchesServiceRegion } from '@/lib/regions'
@@ -13,6 +14,7 @@ export default function InstructorsPage() {
   const { instructors, loading, error, retry, schedules } = useInstructorCards('all')
   const [query, setQuery] = useState('')
   const [specialty, setSpecialty] = useState('전체')
+  const [scheduled, setScheduled] = useState(false)
   const [sort, setSort] = useState('rating')
 
   const specialties = useMemo(() => {
@@ -23,6 +25,7 @@ export default function InstructorsPage() {
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase()
     const matches = instructors.filter((item) => {
+      if (scheduled && schedules.status === 'ready' && (!canRequest(item) || !schedules.next.has(item.id))) return false
       const matchesSpecialty = specialty === '전체' || item.specialties?.includes(specialty)
       const haystack = [item.name, item.area, item.vehicle, item.intro, ...(item.specialties ?? []), ...(item.licenses ?? [])]
         .filter(Boolean)
@@ -43,7 +46,7 @@ export default function InstructorsPage() {
       return matches.sort((a, b) => first(a).localeCompare(first(b)))
     }
     return matches
-  }, [instructors, query, specialty, sort, schedules.next])
+  }, [instructors, query, specialty, sort, schedules.next, schedules.status, scheduled])
 
   if (loading) return <main className="container section pageTop"><div className="panel">교관 정보를 불러오는 중...</div></main>
   if (error) return <main className="container section pageTop"><div className="panel"><strong>교관 조회 오류</strong><p role="alert">{error}</p><button className="ghostBtn" type="button" onClick={retry}>다시 찾기</button></div></main>
@@ -66,6 +69,11 @@ export default function InstructorsPage() {
             <button key={item} type="button" aria-pressed={specialty === item} className={specialty === item ? 'active' : ''} onClick={() => setSpecialty(item)}>{item}</button>
           ))}
         </div>
+        {!!instructors.length && <label className={styles.filter}>
+          <input type="checkbox" checked={scheduled && schedules.status==='ready'}
+            disabled={schedules.status!=='ready'} onChange={event=>setScheduled(event.target.checked)}/>
+          공개 일정 있는 교관만
+        </label>}
       </section>
 
       <div className="marketMeta catalogMeta">
@@ -80,15 +88,11 @@ export default function InstructorsPage() {
         일정을 불러오지 못했습니다. <button className="ghostBtn" type="button" onClick={retry}>다시 확인</button>
       </p>}
 
-      {filtered.length > 0 ? (
-        <div className="instructorList">
-          {filtered.map((instructor) => <InstructorCard key={instructor.id} instructor={instructor} schedules={schedules}
-            purpose={specialty === '전체' ? '' : specialty} fromList/>) }
-        </div>
-      ) : (
+      <InstructorResults all={instructors} visible={filtered} schedules={schedules}
+        purpose={specialty === '전체' ? '' : specialty}>
         <EmptyLessons filtered={instructors.length > 0}
-          reset={query || specialty !== '전체' ? () => { setQuery(''); setSpecialty('전체') } : undefined}/>
-      )}
+          reset={query || specialty !== '전체' || scheduled ? () => { setQuery(''); setSpecialty('전체'); setScheduled(false) } : undefined}/>
+      </InstructorResults>
     </main>
   )
 }
