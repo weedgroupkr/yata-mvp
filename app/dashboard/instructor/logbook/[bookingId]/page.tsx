@@ -1,5 +1,7 @@
 'use client'
 
+import { formatMinutes, teachingMinutes, validMinutes } from '@/lib/lesson-minutes'
+
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -39,7 +41,7 @@ function LessonEditor({ bookingId }: { bookingId: string }) {
   const [booking, setBooking] = useState<Booking | null>(null)
   const [instructor, setInstructor] = useState<Instructor | null>(null)
 
-  const [minutes, setMinutes] = useState(120)
+  const [minutes, setMinutes] = useState('')
   const [note, setNote] = useState('')
   const [nextGoal, setNextGoal] = useState('')
 
@@ -121,7 +123,7 @@ function LessonEditor({ bookingId }: { bookingId: string }) {
         setBooking(bookingData as Booking)
 
         if (bookingData.duration_minutes) {
-          setMinutes(bookingData.duration_minutes)
+          setMinutes(String(teachingMinutes(bookingData.duration_minutes)))
         }
       } catch (err) {
         console.error(err)
@@ -139,6 +141,10 @@ function LessonEditor({ bookingId }: { bookingId: string }) {
   async function handleSave() {
     if (!booking || !instructor || booking.id !== bookingId || saving || saved) return
 
+    if (!validMinutes(minutes, booking.duration_minutes)) {
+      setMessage('실제 교육시간을 1분부터 예약 시간 이내의 정수로 입력해주세요.')
+      return
+    }
     if (!note.trim()) {
       setMessage('교관 코멘트를 입력해주세요.')
       return
@@ -155,7 +161,7 @@ function LessonEditor({ bookingId }: { bookingId: string }) {
 
       const { error: skillError } = await supabase.rpc('create_lesson_log', {
         target_booking_id: booking.id,
-        lesson_minutes: minutes,
+        lesson_minutes: Number(minutes),
         note_text: note.trim(),
         next_goal_text: nextGoal.trim(),
         skills: skillRows,
@@ -207,7 +213,7 @@ function LessonEditor({ bookingId }: { bookingId: string }) {
   }
 
   if (savedLog) return <main className="container section pageTop narrow"><section className="panel">
-    <h1>저장된 수업 기록</h1><p>{booking.lesson_date} · {booking.start_time} · {savedLog.minutes}분</p>
+    <h1>저장된 수업 기록</h1><p>{booking.lesson_date} · {booking.start_time} · {formatMinutes(savedLog.minutes)}</p>
     <h2>교관 코멘트</h2><p>{savedLog.instructor_note}</p>
     {savedLog.next_goal && <><h2>다음 수업 목표</h2><p>{savedLog.next_goal}</p></>}
     <p>이 수업의 Logbook은 이미 저장되어 있습니다. 정정이 필요하면 고객 문의로 알려주세요.</p>
@@ -270,27 +276,19 @@ function LessonEditor({ bookingId }: { bookingId: string }) {
                 marginBottom: 8,
               }}
             >
-              실제 교육시간
+              실제 교육시간 (분)
             </div>
-
-            <select
-              value={minutes}
-              onChange={(e) =>
-                setMinutes(Number(e.target.value))
-              }
-              style={{
-                width: '100%',
-                padding: '13px',
-                borderRadius: 10,
-                border: '1px solid #ddd',
-              }}
-            >
-              <option value={60}>1시간</option>
-              <option value={90}>1시간 30분</option>
-              <option value={120}>2시간</option>
-              <option value={150}>2시간 30분</option>
-              <option value={180}>3시간</option>
-            </select>
+            <input aria-label="실제 교육시간 (분)" type="number" inputMode="numeric"
+              min={1} max={booking.duration_minutes} step={1} required
+              value={minutes} disabled={saving || saved}
+              onChange={e => setMinutes(e.target.value)}
+              aria-describedby="teaching-note"
+              style={{width:'100%', padding:13, borderRadius:10, border:'1px solid #aaa'}} />
+            <p className="helper" id="teaching-note">
+              예약 {formatMinutes(booking.duration_minutes)} · 기본 교육 {teachingMinutes(booking.duration_minutes)}분.
+              휴식 시간을 빼고 직접 교육한 시간을 확인해주세요.
+              {validMinutes(minutes, booking.duration_minutes) && <strong> 기록할 시간 {formatMinutes(Number(minutes))}</strong>}
+            </p>
           </label>
 
           <div>

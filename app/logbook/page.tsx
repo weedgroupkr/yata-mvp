@@ -1,5 +1,7 @@
 'use client'
 
+import { formatMinutes } from '@/lib/lesson-minutes'
+
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { LocationLink } from '@/components/location-link'
@@ -137,8 +139,8 @@ export default function LogbookPage() {
 
       <div className="dashStats">
         <div>
-          <span>누적 연수</span>
-          <b>{(totalMinutes / 60).toFixed(totalMinutes % 60 ? 1 : 0)}h</b>
+          <span>누적 교육시간</span>
+          <b>{formatMinutes(totalMinutes)}</b>
           <small>Logbook 기준</small>
         </div>
         <div>
@@ -190,7 +192,7 @@ export default function LogbookPage() {
                     <span>{log.booking?.lesson_date}</span>
                     <h2>{log.booking?.lesson_type || '운전 연수'}</h2>
                     <p>
-                      {log.instructor?.name || '교관'} 교관 · {log.minutes / 60}시간 ·{' '}
+                      {log.instructor?.name || '교관'} 교관 · {formatMinutes(log.minutes)} ·{' '}
                       {log.instructor?.vehicle}
                     </p>
                     <p>
