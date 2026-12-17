@@ -47,9 +47,17 @@ begin
     exception when raise_exception then assert sqlerrm='DISPATCH_REQUIRED'; end;
   assert not exists(select 1 from public.bookable_lesson_times() where instructor_id=i);
   perform public.instructor_transition_booking(b,'cancelled');
+  insert into public.bookings(learner_id,instructor_id,lesson_type,lesson_date,start_time,duration_minutes,pickup_text,amount,status)
+    values(learner,i,'주차',today-1,'14:00',120,'Test',90000,'requested') returning id into past;
+  begin perform public.instructor_transition_booking(past,'confirmed'); assert false,'late confirmation';
+    exception when raise_exception then assert sqlerrm='LESSON_STARTED'; end;
+  perform public.instructor_transition_booking(past,'cancelled');
   perform set_config('request.jwt.claim.sub',admin_id::text,true);
   perform public.dispatch_vehicle(school,null,'01','Model',20,true,null);
   select id into v from yata_private.academy_vehicles where academy_id=school;
+  perform public.dispatch_vehicle(school,v,null,null,null,false,(select revision from yata_private.academy_vehicles where id=v));
+  assert not exists(select 1 from public.bookable_lesson_times() where instructor_id=i);
+  perform public.dispatch_vehicle(school,v,null,null,null,true,(select revision from yata_private.academy_vehicles where id=v));
   assert (select count(*)=1 from public.bookable_lesson_times() where instructor_id=i);
   assert (select lesson_date=today+2 from public.bookable_lesson_times() where instructor_id=i);
   perform set_config('request.jwt.claim.sub',learner::text,true);

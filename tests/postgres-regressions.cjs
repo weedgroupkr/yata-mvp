@@ -299,6 +299,10 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
       assert.throws(()=>sql(failed),/division by zero/)
       assert.equal(sql("select to_regprocedure('public.bookable_lesson_times()') is null"),'t')
       sql(file)
+      const after = sql('begin read only;\n'+audit+';\nrollback;')
+      for (const name of ['create_booking_request','request_priced_lesson','bookable_lesson_times','set_lesson_price','save_teaching_profile','yata_save_my_instructor']) {
+        assert.ok(after.includes('OK|rpc|'+name+'('),name)
+      }
       assert.equal(existing(),before)
       sql("set yata.fixture = 'isolated';\n"+source('tests/database-first-lesson.sql'))
       assert.equal(existing(),before)

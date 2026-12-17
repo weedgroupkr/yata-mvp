@@ -162,7 +162,7 @@ function BookContent() {
       }
       setAcceptedOffer('')
       setChange({previous:instructor.base_price_2h,school:terms.name||'',refund:terms.refund_policy||'',vehicle:instructor.vehicle})
-      setInstructor(profile.data as Instructor)
+      setInstructor(profile.data as Instructor) // Keep the selected time and pickup across review.
       if (!profile.data.specialties?.includes(purpose)) setPurpose('')
       setTerms(school.data)
     } catch {
@@ -219,6 +219,9 @@ function BookContent() {
           await updateOffer()
         } else if (/SLOT_CONFLICT|SLOT_UNAVAILABLE|PAST_DATE|PAST_TIME|INVALID_TIME/.test(message)) {
           await refreshSlots(true)
+        } else if (message.includes('DISCLOSURE_REQUIRED') || result.error.code==='PGRST202') {
+          setAcceptedOffer('')
+          setError('예약 안내가 변경되었습니다. 화면을 새로고침한 뒤 조건을 다시 확인해주세요.')
         } else if (message.includes('LEARNER_CONFLICT')) {
           setError('같은 시간대에 이미 다른 수업을 예약하셨습니다.')
         } else if (message.includes('ACADEMY_UNAVAILABLE')) {

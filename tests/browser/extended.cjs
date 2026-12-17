@@ -718,7 +718,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await sharing.check()
     assert.equal(await request.isEnabled(),true)
     await guest.getByPlaceholder('예: 서울 강남구 역삼동').fill('보존할 장소')
-    guestState.slots = [{ instructor_id: instructor.id, lesson_date: '2030-06-18', start_time: '15:00' }]
+    guestState.slots = [{ instructor_id: instructor.id, lesson_date: '2030-06-17', start_time: '15:00' }]
     await guest.getByRole('button', { name: '가능 시간 새로고침' }).click()
     await guest.getByText('선택한 시간은 마감되었습니다.', { exact: false }).waitFor()
     assert.equal(await request.isDisabled(), true)
