@@ -124,6 +124,13 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await page.getByLabel('비밀번호', { exact: true }).fill('fixture-password-long')
     await page.getByRole('button', { name: '로그인', exact: true }).click()
   }
+  async function checkHeroImage(page) {
+    // Changing the viewport can start a fresh request for a new srcset candidate.
+    await page.waitForFunction(() => {
+      const photo = document.querySelector('main img')
+      return photo?.complete && photo.naturalWidth > 0 && photo.currentSrc && photo.srcset.length > 0
+    }, undefined, { timeout: 10000 })
+  }
   try {
     const { page: guest, state: guestState } = await session()
     for (const path of ['/bookings', '/logbook', '/dashboard/instructor', '/admin/bookings', '/admin/instructors', '/admin/academies']) {
@@ -238,7 +245,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     guestState.holdDirectory = null
     await guest.getByRole('link', { name: '원하는 지역과 일정 문의하기', exact: false }).waitFor()
     assert.ok(Math.abs((await heroSearch.boundingBox()).y - pendingPosition.y) < 1)
-    assert.ok(await guest.locator('main img').first().evaluate(el => el.complete && el.naturalWidth > 0 && el.srcset.length > 0))
+    await checkHeroImage(guest)
     assert.equal(await guest.getByRole('link',{name:'지역 알림 신청'}).count(),1)
     await guest.screenshot({ path: 'test-results/13-opening-mobile.png', fullPage: true })
     const beforeEmptyMap = guestState.calls.length
@@ -360,7 +367,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       assert.notEqual(metrics.bg, 'rgba(0, 0, 0, 0)', 'search button must have a visible background')
       assert.notEqual(metrics.bg, metrics.text)
     }
-    assert.ok(await guest.locator('main img').first().evaluate(img => img.complete && img.naturalWidth > 0))
+    await checkHeroImage(guest)
     await guest.setViewportSize({ width: 390, height: 844 })
     await guest.getByLabel('연수 지역', { exact: true }).fill('강남역')
     await guest.getByRole('link', { name: '주차', exact: true }).click()
