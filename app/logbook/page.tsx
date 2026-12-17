@@ -181,8 +181,8 @@ export default function LogbookPage() {
                     <span>{log.booking?.lesson_date}</span>
                     <h2>{log.booking?.lesson_type || '운전 연수'}</h2>
                     <p>
-                      {log.instructor?.name || '교관'} 교관 · {formatMinutes(log.minutes)} ·{' '}
-                      {log.instructor?.vehicle}
+                      {log.instructor?.name ? log.instructor.name + ' 교관' : '담당 교관 정보 비공개'} · {formatMinutes(log.minutes)}
+                      {log.instructor?.vehicle && ' · ' + log.instructor.vehicle}
                     </p>
                     <p>
                       {log.booking?.start_time} · {log.booking?.pickup_text}
@@ -230,9 +230,9 @@ export default function LogbookPage() {
                       <p>{log.next_goal}</p>
                     </div>
                   )}
-                  <LocationLink href={rebookHref} scope={log.instructor_id} pickup={log.booking?.pickup_text || ''} className="primaryBtn" style={{ marginTop: 14 }}>
+                  {log.instructor ? <LocationLink href={rebookHref} scope={log.instructor_id} pickup={log.booking?.pickup_text || ''} className="primaryBtn" style={{ marginTop: 14 }}>
                     <RotateCcw size={16} /> 같은 교관과 이어서 연습
-                  </LocationLink>
+                  </LocationLink> : <Link href="/instructors" className="primaryBtn" style={{marginTop:14}}>다른 교관 찾기</Link>}
                 </div>
               </section>
             )

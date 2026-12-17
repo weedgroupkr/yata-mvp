@@ -150,7 +150,7 @@ function DetailContent() {
           <small className="centerText">다음 화면에서 일정과 만날 장소를 최종 확인합니다.</small>
         </> : <div className="bookingError">
           <strong>{bookable ? '현재 공개된 예약 가능 시간이 없습니다.' : '현재 예약 준비 중입니다.'}</strong>
-          <p>{bookable ? '교관이 일정을 등록하면 이 화면에서 예약할 수 있습니다.' : '가격·보험·보조브레이크·자격 확인이 완료된 뒤 예약할 수 있습니다.'}</p>
+          <p>{bookable ? '교관 일정과 학원 차량이 모두 가능한 시간이 열리면 여기서 예약할 수 있습니다.' : '가격·보험·보조브레이크·자격 확인이 완료된 뒤 예약할 수 있습니다.'}</p>
           <div className="scheduleLinks">
             <InterestLink className="textLink" address={pickup || i.area} purpose={purpose}/>
             <LocationLink href={backHref} scope="map" pickup="" query={query} className="textLink">다른 교관 찾기</LocationLink>

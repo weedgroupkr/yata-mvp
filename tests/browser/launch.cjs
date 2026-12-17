@@ -307,7 +307,7 @@ async function screenshot(page, name) {
   await teacher.getByRole('button', { name: '12:00 시작', exact: true }).click()
   await teacher.getByRole('button', { name: '2030-06-17', exact: true }).click()
   await teacher.getByText('예약과 겹침', { exact: true }).waitFor()
-  await teacher.getByText('이미 공개 중', { exact: true }).waitFor()
+  await teacher.getByText('이미 등록됨', { exact: true }).waitFor()
   await teacher.getByRole('button', { name: '2개 가능 시간 한 번에 열기', exact: true }).click()
   await teacher.getByRole('status').getByText('2개의 가능 시간을 열었습니다.', { exact: true }).waitFor()
   assert.equal(slotPayload.length, 2)

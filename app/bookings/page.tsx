@@ -81,14 +81,14 @@ function BookingCard({
       <div style={{ flex: 1 }}>
         <h3>{b.lesson_type}</h3>
         <p>
-          <strong>{b.instructor?.name || '교관'} 교관</strong>
+          <strong>{b.instructor?.name ? b.instructor.name + ' 교관' : '담당 교관 정보 비공개'}</strong>
         </p>
         <p>
           <Clock3 size={14} /> {b.start_time} · {b.duration_minutes / 60}시간 &nbsp; <MapPin size={14} />{' '}
           {b.pickup_text}
         </p>
         <p>
-          <Car size={14} /> {b.instructor?.vehicle || '교육차량'} · {Number(b.amount).toLocaleString()}원
+          <Car size={14} /> {b.instructor?.vehicle ? b.instructor.vehicle + ' · ' : ''} {Number(b.amount).toLocaleString()}원
         </p>
       </div>
       <span className="status">{labels[b.status]}</span>
@@ -113,7 +113,7 @@ function BookingCard({
         )}
         {(b.status === 'completed' || b.status === 'cancelled') && (
           <LocationLink href={again} scope={b.instructor?.id ?? ''} pickup={b.instructor ? b.pickup_text : ''}>
-            <RotateCcw size={15} /> 다시 예약
+            <RotateCcw size={15} /> {b.instructor ? '다시 예약' : '다른 교관 찾기'}
           </LocationLink>
         )}
         {b.reviews.length > 0 && <small>후기 작성 완료</small>}
@@ -287,9 +287,9 @@ function BookingsContent() {
           새 교관 찾기
         </Link>
       </div>
-      {created && (
+      {created && !refreshError && bookings.some(b => b.status === 'requested') && (
         <div className="panel" style={{ marginBottom: 16 }}>
-          <strong>예약 요청이 접수되었습니다.</strong>
+          <strong>확정을 기다리는 예약 요청이 {bookings.filter(b => b.status === 'requested').length}건 있습니다.</strong>
           <p>아래 예약 카드에서 현재 진행 상태를 확인해주세요. 이 화면을 열어두면 상태를 주기적으로 확인합니다.</p>
         </div>
       )}
@@ -420,7 +420,7 @@ function BookingsContent() {
           }}
         >
           <section>
-            <h2 id="review-title">{reviewing.instructor?.name} 교관 수업 후기</h2>
+            <h2 id="review-title">{reviewing.instructor?.name ? reviewing.instructor.name + ' 교관 수업 후기' : '완료한 수업 후기'}</h2>
             <p>
               {reviewing.lesson_date} · {reviewing.start_time} · {reviewing.lesson_type}
             </p>
