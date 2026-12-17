@@ -324,6 +324,23 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
       sql("set yata.fixture = 'isolated';\n"+source('tests/database-first-lesson.sql'))
       assert.equal(snapshot(),before)
     })
+    await t.test('school calendar holds, external reservations, late alerts, requests and access boundaries', () => {
+      const file=source('supabase/releases/lesson_calendar.sql')
+      const snapshot=()=>sql("select md5(coalesce(jsonb_agg(b order by b.id)::text,'')) from public.bookings b")
+      const before=snapshot()
+      const broken=file.replace("notify pgrst, 'reload schema';",'select 1/0;')
+      assert.notEqual(file,broken)
+      assert.throws(()=>sql(broken),/division by zero/)
+      assert.equal(sql("select to_regclass('yata_private.lesson_calendar') is null"),'t')
+      sql(file)
+      assert.equal(snapshot(),before)
+      sql("set yata.fixture = 'isolated';\n"+source('tests/database-calendar.sql'))
+      assert.equal(snapshot(),before)
+      const checks=sql('begin read only;\n'+audit+';\nrollback;')
+      for(const name of ['desk_block','release_desk_block','my_lesson_updates','set_lesson_interest','ops_overview','submit_privacy_request','review_privacy_request']){
+        assert.ok(checks.includes('OK|rpc|'+name+'('),name)
+      }
+    })
   } finally {
     if (started) run('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop'])
     rmSync(tmp, { recursive: true, force: true })

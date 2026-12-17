@@ -11,7 +11,8 @@ expected(schema_name, table_name) as (
     ('yata_private','booking_events'),('yata_private','partner_academies'),
     ('yata_private','instructor_academies'),('yata_private','booking_academies'),
     ('yata_private','academy_members'), ('yata_private','academy_vehicles'), ('yata_private','academy_dispatch'),
-    ('yata_private','signup_receipts')
+    ('yata_private','signup_receipts'),('yata_private','lesson_calendar'),
+    ('yata_private','lesson_interest'),('yata_private','privacy_queue')
 ),
 -- Keep missing baseline tables visible and include newer application tables.
 scope as (
@@ -41,6 +42,8 @@ expected_rpc(name, anon_allowed) as (
     ('create_lesson_log',false), ('submit_booking_review',false), ('admin_list_bookings',false),
     ('get_booking_history',false), ('admin_record_booking_contact',false), ('admin_save_academy',false),
     ('admin_academy_overview',false), ('admin_assign_academy',false), ('admin_academy_monthly',false),
+    ('desk_block',false),('release_desk_block',false),('set_lesson_interest',false),('my_lesson_updates',false),
+    ('submit_privacy_request',false),('review_privacy_request',false),('ops_overview',false),
     ('bookable_lesson_times',true), ('request_priced_lesson',false), ('set_lesson_price',false), ('save_teaching_profile',false),
     ('get_booking_academy',true), ('dispatch_schools',false), ('dispatch_week',false),
     ('dispatch_vehicle',false),('dispatch_member',false),('dispatch_assign',false),('dispatch_for_coach',false)
