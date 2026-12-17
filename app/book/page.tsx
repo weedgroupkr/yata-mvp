@@ -259,7 +259,7 @@ function BookContent() {
       <p>가능한 일정과 시작 장소를 확인해주세요. 모든 시간은 한국시간 기준입니다.</p>
     </div>
     <ol className="reservationSteps" aria-label="예약 진행 단계">
-      <li>1 교관 선택</li><li aria-current="step">2 일정 확인·요청</li><li>3 교관 확인 후 확정</li>
+      <li>1 교관 선택</li><li aria-current="step">2 일정 확인·요청</li><li>3 배차·교관 확정</li>
     </ol>
     <div className="contentCard bookingSummary" style={{ marginTop: 22 }}>
       <div className="summaryRow"><span>교관</span><strong>{instructor.name} 교관</strong></div>
@@ -310,7 +310,7 @@ function BookContent() {
         <strong>요청할 일정을 확인해주세요</strong>
         <span>{date || '날짜 미선택'} · {time || '시간 미선택'} · 2시간</span>
         <span>{pickup.trim() || '시작 장소를 입력해주세요'}</span>
-        <small>교관의 확인 후 예약이 확정됩니다.</small>
+        <small>학원이 차량을 배정한 뒤 담당 교관이 예약을 확정합니다.</small>
       </div>
       {loggedIn && terms && !change && <section className="academyInfo" aria-label="예약 정보 제공 안내">
         <strong>{terms.name} · {instructor.name} 교관</strong>

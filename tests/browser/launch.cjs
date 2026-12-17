@@ -259,6 +259,7 @@ async function screenshot(page, name) {
   await learner.waitForURL('**/book?*')
   await learner.getByRole('button', { name: '예약 요청하기' }).waitFor()
   assert.equal(await learner.getByLabel('가능 시간').inputValue(), '12:00')
+  await learner.getByText('학원이 차량을 배정한 뒤 담당 교관이 예약을 확정합니다.', {exact:true}).waitFor()
   const share = learner.getByRole('checkbox',{name:/예약 정보 제공에 동의/})
   await share.waitFor()
   assert.equal(await learner.getByRole('button',{name:'예약 요청하기'}).isDisabled(),true)

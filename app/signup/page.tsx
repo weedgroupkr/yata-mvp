@@ -167,7 +167,7 @@ function SignupContent() {
               <Link href="/privacy" target="_blank">개인정보처리방침</Link>을 확인했습니다. (필수)
             </span>
           </label>
-          <p className="helper">계정과 개인 연수 기록은 탈퇴까지 보관합니다. 예약할 때 해당 학원에 제공할 정보와 이용 목적을 따로 확인합니다.</p>
+          <p className="helper">계정과 개인 연수 기록은 탈퇴까지 보관합니다. 예약·문의 정보는 처리 목적을 달성하면 파기합니다. 법령상 보존 대상은 정해진 기간만 별도로 보관합니다. 학원에 정보를 제공할 때는 예약 단계에서 따로 동의를 받습니다.</p>
           <button className="primaryBtn full" disabled={loading || !role || !agreed || !readPrivacy}>
             {loading
               ? '가입 중...'
