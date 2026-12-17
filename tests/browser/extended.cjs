@@ -529,6 +529,11 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await teacher.goto(origin + '/auth/callback')
     await teacher.waitForURL('**/dashboard/instructor')
     console.log('PASS instructor registration validation/retry, past and overlapping slots, slot open/close and instructor callback')
+    await teacher.goto(origin+'/bookings')
+    await teacher.getByRole('heading',{name:'내 수업',exact:true}).waitFor()
+    await teacher.goto(origin+'/logbook')
+    await teacher.getByRole('heading',{name:'내 연수 기록',exact:true}).waitFor()
+    console.log('PASS coach can still open prior learner bookings and records')
 
     const { page: admin, state: adminState } = await session('admin')
     await login(admin)

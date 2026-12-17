@@ -61,17 +61,6 @@ export default function LogbookPage() {
         return
       }
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .maybeSingle()
-
-      if (profile?.role === 'instructor') {
-        router.replace('/dashboard/instructor')
-        return
-      }
-
       const { data, error: loadError } = await supabase
         .from('lesson_logs')
         .select(

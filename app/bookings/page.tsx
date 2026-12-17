@@ -157,11 +157,7 @@ function BookingsContent() {
         router.replace('/login?next=%2Fbookings')
         return
       }
-      const { data: p } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-      if (p?.role === 'instructor') {
-        router.replace('/dashboard/instructor')
-        return
-      }
+      // A former learner still owns their earlier bookings after registering as a coach.
       const { data, error } = await supabase
         .from('bookings')
         .select(
