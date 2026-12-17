@@ -8,9 +8,10 @@
     "check:catalog": "node scripts/check-catalog.cjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "check": "npm run test && npm run typecheck && npm run build",
+    "check": "npm run audit:dependencies && npm run test && npm run typecheck && npm run build",
     "test": "node --test tests/*.cjs",
-    "test:browser": "node tests/browser/launch.cjs"
+    "test:browser": "node tests/browser/launch.cjs",
+    "audit:dependencies": "npm audit --audit-level=high"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
