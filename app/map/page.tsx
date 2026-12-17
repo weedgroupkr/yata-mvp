@@ -3,14 +3,15 @@
 import Script from 'next/script'
 import Link from 'next/link'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { EmptyLessons } from '@/components/empty-lessons'
+import { EmptyLessons, InterestLink } from '@/components/empty-lessons'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { LocateFixed, MapPin, Search, ShieldCheck } from 'lucide-react'
 import { LocationLink } from '@/components/location-link'
 import { supabase } from '@/lib/supabase'
 import { lessonTypes, matchingSpecialties } from '@/lib/data'
 import { canRequest, isFutureSlot, formatLessonDay } from '@/lib/booking-time'
-import { readPages, fetchSlots } from '@/lib/catalog'
+import { fetchRegions, readPages } from '@/lib/catalog'
+import { usePublicSchedule } from '@/lib/use-public-schedule'
 import { forgetLocation, readLocation } from '@/lib/location-draft'
 import { matchesServiceRegion } from '@/lib/regions'
 
@@ -38,7 +39,7 @@ function MapContent() {
   const [dataError, setDataError] = useState('')
   const [retry, setRetry] = useState(0)
   const [instructors, setInstructors] = useState<Instructor[]>([])
-  const [availability, setAvailability] = useState<Availability[]>([])
+  const { slots: availability, status, retry: retrySchedule } = usePublicSchedule()
   const [regions, setRegions] = useState<ServiceRegion[]>([])
   const [query, setQuery] = useState(initialQ)
   const typed = useRef(false)
@@ -65,13 +66,10 @@ function MapContent() {
         .select('id,name,area,specialties,vehicle,rating,reviews,lessons,base_price_2h,insurance_verified,dual_brake,licenses')
         .eq('active', true).order('rating', { ascending: false }).order('id')
         .range(from, to).abortSignal(signal), signal),
-      readPages<ServiceRegion>((from, to) => supabase.from('instructor_service_regions')
-        .select('instructor_id,region_name').eq('active', true).order('instructor_id').order('region_name')
-        .range(from, to).abortSignal(signal), signal),
-      fetchSlots(signal),
-    ]).then(([people, coverage, times]) => {
+      fetchRegions(signal),
+    ]).then(([people, coverage]) => {
       if (signal.aborted) return
-      setInstructors(people); setRegions(coverage); setAvailability(times); setNow(Date.now())
+      setInstructors(people); setRegions(coverage); setNow(Date.now())
     }).catch(() => {
       if (!signal.aborted) setDataError('교관 정보를 불러오지 못했습니다. 연결을 확인하고 다시 시도해주세요.')
     }).finally(() => { if (!signal.aborted) setDataLoading(false) })
@@ -161,6 +159,8 @@ function MapContent() {
     : onlyAvailable ? scheduled : inArea
   const noTimes = inArea.length > 0 && !inArea.some(i => byInstructor.has(i.id))
   const missingDay = Boolean(selectedDay && !days.includes(selectedDay))
+  const waitingForFilter = !!inArea.length && (onlyAvailable || !!selectedDay) && status !== 'ready'
+  const address = place?.address || applied
 
   function detailHref(id: string) {
     const filters = new URLSearchParams()
@@ -284,7 +284,8 @@ function MapContent() {
     <div className={'yataMapLayout' + (local ? ' listOnly' : '')}>
       <section className="yataMapResults" id="instructor-results" aria-label="교관 검색 결과">
         <div className="marketMeta">
-          <div><strong>{dataLoading || searching ? '확인 중' : dataError ? '조회 오류' : searchFailed ? '지역 검색 안내' : matched.length + '명'}</strong>{!dataError && !dataLoading && !searching && !searchFailed && '의 교관'}</div>
+          <div><strong>{dataLoading || searching ? '확인 중' : dataError ? '조회 오류' : searchFailed ? '지역 검색 안내' :
+            waitingForFilter ? (status === 'loading' ? '일정 확인 중' : '일정 확인 필요') : matched.length + '명의 교관'}</strong></div>
           <span><ShieldCheck size={15}/>활동지역 기준</span>
         </div>
         <div className="scheduleTools">
@@ -303,16 +304,29 @@ function MapContent() {
           </label>}
         </div>
         <p className="yataMapMessage" role="status"><LocateFixed size={15}/>{message}</p>
-        {inArea.length > 0 && missingDay && (
+        {inArea.length > 0 && status === 'error' && (
+          <section className="scheduleNotice" role="alert">
+            <strong>공개 일정을 불러오지 못했습니다.</strong>
+            <p>{waitingForFilter ? '일정 필터를 해제하면 지역과 목적에 맞는 교관을 볼 수 있습니다.' : '교관 정보와 요금은 확인할 수 있습니다.'}</p>
+            <div>
+              <button className="ghostBtn" type="button" onClick={retrySchedule}>일정 다시 확인</button>
+              {waitingForFilter && <button className="ghostBtn" type="button" onClick={() => {
+                setOnlyAvailable(false); setSelectedDay('')
+              }}>일정 필터 해제</button>}
+            </div>
+          </section>
+        )}
+        {inArea.length > 0 && status === 'ready' && missingDay && (
           <section className="scheduleNotice" aria-label="선택한 날짜 안내">
             <strong role="status">{formatLessonDay(selectedDay)}에 공개된 일정이 없습니다.</strong>
             <div>
               <button className="ghostBtn" type="button" onClick={() => setSelectedDay('')}>날짜 필터 해제</button>
+              <InterestLink className="ghostBtn" address={address} purpose={purpose}/>
               <Link className="ghostBtn" href="/support#schedule">일정 문의</Link>
             </div>
           </section>
         )}
-        {inArea.length > 0 && !selectedDay && !scheduled.length && (
+        {inArea.length > 0 && status === 'ready' && !selectedDay && !scheduled.length && (
           <section className="scheduleNotice" aria-label="공개 일정 안내">
             <strong role="status">{noTimes ? '아직 공개된 연수 일정이 없습니다.' : '지금 신청할 수 있는 일정이 없습니다.'}</strong>
             <p>검색 조건에 맞는 교관은 {inArea.length}명입니다. {onlyAvailable
@@ -320,14 +334,15 @@ function MapContent() {
               : '아래에서 교관 정보를 먼저 확인할 수 있습니다.'}</p>
             <div>
               {onlyAvailable && <button type="button" className="ghostBtn" onClick={() => setOnlyAvailable(false)}>일정 필터 해제</button>}
-              <button type="button" className="ghostBtn" onClick={() => setRetry(n => n + 1)}>일정 다시 확인</button>
+              <button type="button" className="ghostBtn" onClick={retrySchedule}>일정 다시 확인</button>
+              <InterestLink className="ghostBtn" address={address} purpose={purpose}/>
               <Link className="ghostBtn" href="/support#schedule">일정 문의</Link>
             </div>
           </section>
         )}
         <div className="yataMapCards">
           {dataError && <div role="alert" className="bookingError">{dataError}{' '}
-            <button type="button" className="ghostBtn" onClick={() => setRetry(n => n + 1)}>다시 불러오기</button></div>}
+            <button type="button" className="ghostBtn" onClick={() => { setRetry(n => n + 1); retrySchedule() }}>다시 불러오기</button></div>}
           {matched.map(i => {
             const slots = daySlots(i.id)
             const next = slots[0]
@@ -339,14 +354,15 @@ function MapContent() {
               <div><strong>{i.name} 교관</strong><span>{i.area}</span>
                 <small>{preview.join(' · ') || '운전 연수'}{topics.length > preview.length && ' 외 ' + (topics.length - preview.length) + '개'}</small>
                 <small>{i.vehicle || '차량 미등록'}</small>
-                <small>{next ? '첫 일정 ' + formatLessonDay(next.lesson_date) + ' ' + next.start_time + ' · ' + slots.length + '개' : '공개 일정 없음'}</small>
+                <small>{status === 'loading' ? '일정 확인 중' : status === 'error' ? '일정 확인 필요' :
+                  next ? '첫 일정 ' + formatLessonDay(next.lesson_date) + ' ' + next.start_time + ' · ' + slots.length + '개' : '공개 일정 없음'}</small>
               </div>
               <div className="yataMapPrice"><small>기본 2시간</small><b>{i.base_price_2h > 0 ? Number(i.base_price_2h).toLocaleString('ko-KR') + '원' : '요금 확인 중'}</b>
-                <span>{!canRequest(i) ? '예약 준비 중' : next ? '일정 확인' : '일정 준비 중'}</span></div>
+                <span>{!canRequest(i) ? '예약 준비 중' : status !== 'ready' ? '상세 보기' : next ? '일정 확인' : '일정 준비 중'}</span></div>
             </LocationLink>
           })}
           {!dataLoading && !dataError && !searching && !searchFailed && inArea.length === 0 &&
-            <EmptyLessons map filtered={instructors.length > 0}
+            <EmptyLessons map filtered={instructors.length > 0} address={address} purpose={purpose}
               reset={query || purpose || draft || onlyAvailable || selectedDay ? resetSearch : undefined}/>}
         </div>
       </section>

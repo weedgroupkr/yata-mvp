@@ -90,7 +90,7 @@ export default function InstructorsPage() {
 
       <InstructorResults all={instructors} visible={filtered} schedules={schedules}
         purpose={specialty === '전체' ? '' : specialty}>
-        <EmptyLessons filtered={instructors.length > 0}
+        <EmptyLessons filtered={instructors.length > 0} address={query} purpose={specialty}
           reset={query || specialty !== '전체' || scheduled ? () => { setQuery(''); setSpecialty('전체'); setScheduled(false) } : undefined}/>
       </InstructorResults>
     </main>

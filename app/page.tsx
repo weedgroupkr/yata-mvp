@@ -91,7 +91,7 @@ export default function HomePage() {
           : error ? <div role="alert" className="panel">{error} <button type="button" className="ghostBtn" onClick={retry}>다시 찾기</button></div>
           : instructors.length ? <div className="instructorList">
             {instructors.map(instructor => <InstructorCard key={instructor.id} instructor={instructor} schedules={schedules}/>)}
-          </div> : <EmptyLessons/>}
+          </div> : <EmptyLessons address={region} purpose={purpose}/>}
       </div>
     </section>
 

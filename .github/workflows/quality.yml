@@ -42,6 +42,12 @@ jobs:
         env:
           YATA_TEST_SUPABASE_URL: https://example.supabase.co
 
+      - name: Verify instructors without a linked academy
+        run: npm run test:browser
+        env:
+          YATA_TEST_SUPABASE_URL: https://example.supabase.co
+          YATA_TEST_ACADEMY_MODE: ordinary
+
       - name: Save browser screenshots
         if: always()
         uses: actions/upload-artifact@v4

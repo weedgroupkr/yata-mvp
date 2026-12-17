@@ -1,29 +1,75 @@
-// Read-only connectivity check. Log status only, never keys, URLs or response bodies.
-const { createClient } = require('@supabase/supabase-js')
+// Public metadata only. Never log keys, URLs, response bodies or row counts.
+const endpoints = [
+  ['instructors', 'id,name,area,specialties,vehicle,vehicle_year,transmission,rating,reviews,lessons,intro,base_price_2h,insurance_verified,dual_brake,licenses,active'],
+  ['instructor_service_regions', 'instructor_id,region_name'],
+  ['rpc/bookable_lesson_times', 'instructor_id,lesson_date,start_time'],
+]
 
-async function checkCatalog() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !key) throw new Error('missing configuration')
-  const client = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  })
-  const reads = [
-    client.from('instructors').select('id,name,area,specialties,vehicle,rating,reviews,lessons,base_price_2h,insurance_verified,dual_brake,licenses', { head: true }).eq('active', true),
-    client.from('instructor_service_regions').select('instructor_id,region_name', { head: true }).eq('active', true),
-    client.from('instructor_availability').select('instructor_id,lesson_date,start_time', { head: true }).eq('is_available', true),
-  ]
-  const names = ['instructors', 'regions', 'availability']
-  const results = await Promise.all(reads.map(query => query.limit(1).abortSignal(AbortSignal.timeout(12000))))
-  results.forEach(({ status, error }, index) => {
-    const network = /ENOTFOUND/.test(error?.details || '') ? ' DNS' : ''
-    console.log('[catalog]', names[index], status, error ? 'FAIL' + network : 'OK')
-  })
-  if (results.some(r => r.error || r.status < 200 || r.status >= 300)) process.exitCode = 1
+function publicKey(key) {
+  if (key?.startsWith('sb_publishable_')) return true
+  try {
+    const parts = key.split('.')
+    return parts.length === 3 && JSON.parse(Buffer.from(parts[1], 'base64url').toString()).role === 'anon'
+  } catch { return false }
 }
 
-if (process.argv.includes('--preview') && process.env.VERCEL_ENV !== 'preview') {
-  console.log('[catalog] skipping outside Vercel Preview')
-} else {
-  checkCatalog().catch(() => { console.error('[catalog] unable to verify configuration or connectivity'); process.exitCode = 1 })
+function visibility(headers) {
+  const range = headers.get('content-range') || ''
+  if (range === '*/0') return 'EMPTY'
+  if (/^0-0\/(?:[1-9]\d*|\*)$/.test(range)) return 'PRESENT'
+  return 'UNKNOWN'
 }
+
+async function checkCatalog(url, key, log = console.log) {
+  if (!url || !publicKey(key)) throw new Error('public configuration required')
+  const base = new URL(url)
+  if (base.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)) {
+    throw new Error('public endpoint must use HTTPS')
+  }
+  // Inspect the raw HEAD status. postgrest-js can normalize an empty 404 to 204.
+  const results = await Promise.all(endpoints.map(async ([name, fields]) => {
+    const target = new URL('/rest/v1/' + name, base)
+    target.searchParams.set('select', fields)
+    target.searchParams.set('limit', '1')
+    if (!name.startsWith('rpc/')) target.searchParams.set('active', 'eq.true')
+    try {
+      const response = await fetch(target, {
+        method: 'HEAD', headers: { apikey: key, Prefer: 'count=exact' },
+        redirect: 'error', signal: AbortSignal.timeout(12000),
+      })
+      log('[catalog]', name, response.status, response.ok ? 'OK ' + visibility(response.headers) : 'FAIL')
+      return response.ok
+    } catch (error) {
+      log('[catalog]', name, 0, error.cause?.code === 'ENOTFOUND' ? 'FAIL DNS' : 'FAIL')
+      return false
+    }
+  }))
+  return results.every(Boolean)
+}
+
+// Only a Preview pointing at the verified YATA project should probe automatically.
+// Keep error-recovery screens reviewable even if the upstream service is down.
+async function previewCatalog(env, log = console.log) {
+  if (env.VERCEL_ENV !== 'preview') return
+  const { editorTarget } = require('../lib/academy-release.ts')
+  if (!await editorTarget(env.NEXT_PUBLIC_SUPABASE_URL)) {
+    log('[catalog] skipped, project does not match YATA')
+    return
+  }
+  log('[catalog] YATA project verified')
+  const ok = await checkCatalog(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, log)
+  if (!ok) log('[catalog] review public endpoints before release')
+}
+
+if (require.main === module) {
+  const preview = process.argv.includes('--preview')
+  const env = process.env
+  const run = preview ? previewCatalog(env) : checkCatalog(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+  run.then(passed => { if (!preview && !passed) process.exitCode = 1 })
+    .catch(() => {
+      console.error('[catalog] unable to verify public configuration or connectivity')
+      if (!preview) process.exitCode = 1
+    })
+}
+
+module.exports = { checkCatalog, previewCatalog }

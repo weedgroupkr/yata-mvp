@@ -19,6 +19,21 @@ const provinceAliases: Record<string, string> = {
   제주: '제주', 제주도: '제주', 제주특별자치도: '제주',
 }
 
+export const interestProvinces = Array.from(new Set(Object.values(provinceAliases)))
+
+export function validDistrict(value: string) {
+  return /^[가-힣]{1,10}[시군구]( [가-힣]{1,10}구)?$/.test(value)
+}
+
+// Retain only the administrative prefix supported by set_lesson_interest.
+// Never infer a province from an ambiguous district, station or street name.
+export function interestRegion(address: string) {
+  const [province, city, ward] = address.normalize('NFC').trim().split(/\s+/)
+  if (!Object.hasOwn(provinceAliases, province) || !city || !validDistrict(city)) return ''
+  const district = city.endsWith('시') && ward && /^[가-힣]{1,10}구$/.test(ward) ? city + ' ' + ward : city
+  return provinceAliases[province] + ' ' + district
+}
+
 function tokens(value: string): string[] {
   return value.normalize('NFC').trim().split(/\s+/).filter(Boolean).map((part, index) =>
     index === 0 && Object.hasOwn(provinceAliases, part) ? `province:${provinceAliases[part]}` : part

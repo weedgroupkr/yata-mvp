@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { activationIssues, eligibleTimes, type PublishedTime, type Terms } from '@/lib/academy-checks'
 import { canRequest, formatLessonDay, koreaToday, type InstructorChecks } from '@/lib/booking-time'
 import { formatCheckedAt } from '@/lib/bookings'
-import { fetchSlots } from '@/lib/catalog'
+import { fetchRegions, fetchSlots } from '@/lib/catalog'
 import { supabase } from '@/lib/supabase'
 import s from './first-lesson.module.css'
 
@@ -33,7 +33,10 @@ export function FormChecklist({form, today}:{form:Terms & {status:string};today:
 }
 
 type Coach = InstructorChecks & {id:string; active:boolean; specialties:string[]}
-type Check = {visible:number; complete:number; slots:number; first?:PublishedTime; checked:number}
+type Check = {
+  visible:number; complete:number; slots:number; first?:PublishedTime; checked:number
+  missingRegions: string[] | null
+}
 type Linked = {id:string;name:string}
 
 export function FirstLesson({school, linked, today}:{
@@ -57,6 +60,8 @@ export function FirstLesson({school, linked, today}:{
       // Fetch only public fields for this school's linked instructors, in bounded groups.
       const visible:Coach[]=[]
       const times:PublishedTime[]=[]
+      const covered = new Set<string>()
+      let coverageFailed = false
       for(let offset=0;offset<linked.length;offset+=40){
         const ids=linked.slice(offset,offset+40).map(i=>i.id)
         const rows=await supabase.from('instructors')
@@ -66,12 +71,22 @@ export function FirstLesson({school, linked, today}:{
         const profiles:Coach[]=rows.data.filter(i=>ids.includes(i.id) && i.active===true)
         visible.push(...profiles)
         const ready=profiles.filter(i=>canRequest(i) && i.specialties?.some(v=>v.trim())).map(i=>i.id)
-        if (ready.length) times.push(...await fetchSlots(ctl.signal,ready))
+        if (!profiles.length) continue
+        const [slots, regions] = await Promise.all([
+          ready.length ? fetchSlots(ctl.signal, ready) : [],
+          fetchRegions(ctl.signal, profiles.map(p => p.id)).catch(() => null),
+        ])
+        times.push(...slots)
+        if (!regions) coverageFailed = true
+        else for (const region of regions) {
+          if (region.region_name?.trim()) covered.add(region.instructor_id)
+        }
       }
       if(ctl.signal.aborted)return
       const complete=visible.filter(i=>canRequest(i) && i.specialties?.some(v=>v.trim())).map(i=>i.id)
       const available=eligibleTimes(times,complete,school)
-      setResult({visible:visible.length,complete:complete.length,slots:available.length,first:available[0],checked:Date.now()})
+      const missingRegions = coverageFailed ? null : visible.filter(i => !covered.has(i.id)).map(i => i.id)
+      setResult({visible:visible.length,complete:complete.length,slots:available.length,first:available[0],checked:Date.now(),missingRegions})
     } catch { if(!ctl.signal.aborted) setFailed(true) }
     finally { if(!ctl.signal.aborted) setChecking(false) }
   }
@@ -86,6 +101,12 @@ export function FirstLesson({school, linked, today}:{
       {failed && <p role="alert">공개 정보나 일정을 불러오지 못했습니다. 다시 점검해주세요.</p>}
       {result && <div className={s.result} role="status">
         <strong>공개 교관 {result.visible}명 · 수업 조건 충족 {result.complete}명 · 계약 기간 내 공개 일정 {result.slots}건</strong>
+        {result.visible > 0 && (result.missingRegions === null
+          ? <p className={s.warning}>활동지역 정보를 불러오지 못했습니다. 지역 검색 가능 여부를 다시 점검해주세요.</p>
+          : result.missingRegions.length > 0
+            ? <p className={s.warning}>활동지역 미등록 {result.missingRegions.length}명 · {linked.filter(c => result.missingRegions?.includes(c.id)).map(c => c.name).join(', ')}
+              <br/>지역 검색에 표시되려면 교관 프로필에 활동지역을 저장해야 합니다.</p>
+            : <p>공개 교관 모두 활동지역이 등록되어 있습니다.</p>)}
         {result.first && coach ? <p>가장 빠른 일정 · {formatLessonDay(result.first.lesson_date)} {result.first.start_time} · {coach.name} 교관
           {' '}<Link prefetch={false} href={'/instructors/'+coach.id+'?from=list&date='+result.first.lesson_date+'&time='+encodeURIComponent(result.first.start_time)}>수강생 화면 확인 →</Link></p>
           : !result.complete ? <p><Link href="/admin/instructors">교관 승인 관리</Link>에서 공개 여부를 확인하고 교관의 요금·보험·보조브레이크·종별·교육 분야를 확인하세요.</p>

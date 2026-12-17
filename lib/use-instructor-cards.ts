@@ -51,7 +51,8 @@ export function useInstructorCards(mode: 'featured' | 'all') {
         if (mode === 'featured') {
           const result = await read(0, 1)
           if (result.error) throw result.error
-          people = result.data ?? []
+          if (!Array.isArray(result.data)) throw Error('CATALOG_UNAVAILABLE')
+          people = result.data
         } else {
           people = await readPages<InstructorSummary>(read, signal)
         }

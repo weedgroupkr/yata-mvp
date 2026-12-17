@@ -12,10 +12,23 @@ export async function readPages<T>(
   for (;;) {
     signal.throwIfAborted()
     const { data, error } = await read(rows.length, rows.length + pageSize - 1)
+    signal.throwIfAborted()
     if (error) throw error
-    rows.push(...(data ?? []))
-    if (!data || data.length < pageSize) return rows
+    if (!Array.isArray(data)) throw Error('CATALOG_UNAVAILABLE')
+    rows.push(...data)
+    if (data.length < pageSize) return rows
   }
+}
+
+type ServiceRegion = { instructor_id: string; region_name: string }
+
+export function fetchRegions(signal: AbortSignal, ids?: string[]) {
+  return readPages<ServiceRegion>((from, to) => {
+    let query = supabase.from('instructor_service_regions')
+      .select('instructor_id,region_name').eq('active', true)
+    if (ids) query = query.in('instructor_id', ids)
+    return query.order('instructor_id').order('region_name').range(from, to).abortSignal(signal)
+  }, signal)
 }
 
 export async function fetchSlots(signal: AbortSignal, instructorId?: string | string[]) {

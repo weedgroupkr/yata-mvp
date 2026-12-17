@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, type FormEvent } from 'react'
-import { endTime, type Block, type Week } from '@/lib/dispatch'
+import { deskIssue, endTime, type Block, type Week } from '@/lib/dispatch'
 import type { Save } from './settings'
 import s from './desk.module.css'
 
@@ -21,7 +21,8 @@ export function OutsideCalendar({day,week,save,disabled}:Props) {
   const options=week.vehicles.filter(v=>v.active && (repair || v.model===teacher?.model))
   const vehicle=options.find(v=>String(v.id)===car)
   const entries=(week.blocks||[]).filter(b=>b.day===day || (b.day<day && b.availableAt>day+' 00:00'))
-  const valid=!!vehicle && (repair||!!teacher) && !!start && Number.isInteger(+minutes) && +minutes>0 && +minutes<=1440
+  const issue = deskIssue({ day, start, minutes: Number(minutes), teacherId: repair ? null : person }, vehicle, week)
+  const valid = !!vehicle && (repair || !!teacher) && !!start && !issue
   async function add(e:FormEvent) {
     e.preventDefault()
     if (!valid||disabled||!vehicle) return
@@ -56,6 +57,7 @@ export function OutsideCalendar({day,week,save,disabled}:Props) {
           <label>시작 시각<input type="time" required value={start} disabled={disabled} onChange={e=>setStart(e.target.value)}/></label>
           <label>소요 시간(분)<input type="number" min="1" max="1440" required value={minutes} disabled={disabled} onChange={e=>duration(e.target.value)}/></label>
         </div>
+        {issue && <p role="alert" className={s.alert}>{issue}</p>}
         <div className={s.bar}><p>{repair?'정비 시간만 차단합니다.':vehicle?'수업 종료 뒤 차량 이동 시간 '+vehicle.buffer+'분을 반영합니다.':'수업 종료 뒤 차량 이동 시간도 반영합니다.'}</p>
           <button className={s.primary} disabled={disabled||!valid}>외부 일정 등록</button></div>
       </form>

@@ -37,19 +37,56 @@ export function endTime(l:Pick<Lesson,'start'|'minutes'>) {
 export function openLesson(l:Lesson) {
   return l.state==='requested' || l.state==='confirmed'
 }
+
+type TimeRange = Pick<Lesson, 'day' | 'start' | 'minutes'> & { teacherId: string | null; id?: string }
+
+// Match the desk's half-open time ranges. Existing reservations keep the
+// original release time even if the vehicle's buffer has since changed.
+function collision(vehicle: Vehicle, target: TimeRange, lessons: Lesson[], blocks: Block[]) {
+  const start = lessonStart(target)
+  const end = start + (target.minutes + (target.teacherId ? vehicle.buffer : 0)) * 60_000
+  const overlaps = (entry: Lesson | Block, sameCar: boolean) => {
+    const from = lessonStart(entry)
+    const until = entry.availableAt
+      ? Date.parse(entry.availableAt.replace(' ', 'T') + '+09:00')
+      : from + (entry.minutes + (sameCar ? vehicle.buffer : 0)) * 60_000
+    return from < end && start < until
+  }
+  for (const lesson of lessons) {
+    if (lesson.id === target.id || lesson.state === 'cancelled') continue
+    const sameCar = (lesson.vehicle ?? lesson.held) === vehicle.id
+    if ((sameCar || lesson.teacherId === target.teacherId) && overlaps(lesson, sameCar)) {
+      return sameCar ? '수업·이동 시간 겹침' : '교관 수업·이동 시간 겹침'
+    }
+  }
+  for (const block of blocks) {
+    const sameCar = block.vehicle === vehicle.id
+    if ((sameCar || (target.teacherId && block.teacherId === target.teacherId)) && overlaps(block, sameCar)) {
+      return sameCar ? '외부 예약·정비 시간 겹침' : '교관 외부 예약 시간 겹침'
+    }
+  }
+  return ''
+}
+
 export function blockedCar(v:Vehicle, target:Lesson, lessons:Lesson[], blocks:Block[]=[]):string {
   if (!v.active) return '운행 중지'
   if (v.model!==target.model) return '차종 다름'
-  const start=lessonStart(target), end=start+(target.minutes+v.buffer)*60000
-  const conflict=lessons.some(other=>{
-    if (other.id===target.id || (other.vehicle??other.held)!==v.id || other.state==='cancelled') return false
-    const until=other.availableAt ? Date.parse(other.availableAt.replace(' ','T')+'+09:00')
-      : lessonStart(other)+(other.minutes+v.buffer)*60000
-    return start<until && lessonStart(other)<end
-  })
-  if (conflict) return '수업·이동 시간 겹침'
-  return blocks.some(b=>b.vehicle===v.id && lessonStart(b)<end &&
-    start<Date.parse(b.availableAt.replace(' ','T')+'+09:00')) ? '외부 예약·정비 시간 겹침' : ''
+  return collision(v, target, lessons, blocks)
+}
+
+// Preview known conflicts only. The database checks the latest calendar at save.
+export function deskIssue(target: TimeRange, vehicle: Vehicle | undefined, week: Week, now = Date.now()) {
+  const { start, minutes } = target
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return '소요 시간은 1분부터 1,440분까지 입력해주세요.'
+  if (!start) return ''
+  const begins = lessonStart(target)
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start) || !Number.isFinite(begins)) return '시작 시각을 확인해주세요.'
+  if (begins < Math.floor(now / 60_000) * 60_000) return '이미 지난 시간입니다. 한국시간 기준으로 다시 선택해주세요.'
+  const [hour, minute] = start.split(':').map(Number)
+  if (hour * 60 + minute + minutes > 1440) return '자정을 넘는 일정은 날짜별로 나눠 등록해주세요.'
+  if (!vehicle) return ''
+  const reason = collision(vehicle, target, week.lessons, week.blocks ?? [])
+  return reason ? reason + ' · 차량, 교관 또는 시간을 다시 선택해주세요.' : ''
 }
 
 const messages:Record<string,string>={
