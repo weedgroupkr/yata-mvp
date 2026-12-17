@@ -38,7 +38,7 @@ export default function PilotPage() {
         <div className={s.steps}>{steps.map(({icon:Icon,title,body},i)=><div key={title}>
           <Icon aria-hidden="true" size={22}/><h3>{i+1}. {title}</h3><p>{body}</p>
         </div>)}</div>
-        <p className={s.example}><b>배차 예시</b>　첫 수업이 오후 2시에 끝나고 이동에 20분이 필요하면 같은 차량은 2시 20분부터 쓸 수 있습니다. 야타가 학원 내부 예약표와 자동으로 동기화되지는 않습니다.</p>
+        <p className={s.example}><b>배차 예시</b>　첫 수업이 오후 2시에 끝나고 이동에 20분이 필요하면 같은 차량은 2시 20분부터 쓸 수 있습니다. 전화·방문 예약과 차량 정비는 학원 센터에 직접 등록하면 공개 일정에서 제외됩니다. 학원 내부 예약표와 자동으로 동기화되지는 않습니다.</p>
       </section>
 
       <section className={s.block}>

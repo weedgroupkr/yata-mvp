@@ -6,9 +6,14 @@ export type Vehicle = {id:number; label:string; model:string; buffer:number; act
 export type Member = {id:string; name:string|null; duty:'manager'|'dispatcher'; revision:string}
 export type Lesson = {
   id:string; day:string; start:string; minutes:number; state:BookingStatus; topic:string
+  held?:number|null; delayed?:boolean
   teacher:string; teacherId:string; model:string|null; vehicle:number|null; revision:string|null; availableAt:string|null
 }
-export type Week = {duty:Duty; vehicles:Vehicle[]; models:string[]; lessons:Lesson[]; members?:Member[]}
+export type Block = {
+  id:string; day:string; start:string; minutes:number; vehicle:number; availableAt:string
+  teacherId:string|null; source:'phone'|'visit'|'maintenance'
+}
+export type Week = {teachers?:{id:string;name:string;model:string}[]; blocks?:Block[]; duty:Duty; vehicles:Vehicle[]; models:string[]; lessons:Lesson[]; members?:Member[]}
 export const duties = {admin:'위드그룹 운영자', manager:'학원 관리자', dispatcher:'접수 직원'}
 export const dayNames = ['월','화','수','목','금','토','일']
 
@@ -21,10 +26,10 @@ export function moveDay(ymd:string, offset:number) {
 export function monday(ymd:string) {
   return moveDay(ymd,-((new Date(ymd+'T00:00:00Z').getUTCDay()+6)%7))
 }
-export function lessonStart(l:Lesson) {
+export function lessonStart(l:Pick<Lesson,'day'|'start'>) {
   return Date.parse(l.day+'T'+l.start+'+09:00')
 }
-export function endTime(l:Lesson) {
+export function endTime(l:Pick<Lesson,'start'|'minutes'>) {
   const [h,m] = l.start.split(':').map(Number)
   const minutes=h*60+m+l.minutes
   return String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
@@ -32,20 +37,24 @@ export function endTime(l:Lesson) {
 export function openLesson(l:Lesson) {
   return l.state==='requested' || l.state==='confirmed'
 }
-export function blockedCar(v:Vehicle, target:Lesson, lessons:Lesson[]):string {
+export function blockedCar(v:Vehicle, target:Lesson, lessons:Lesson[], blocks:Block[]=[]):string {
   if (!v.active) return '운행 중지'
   if (v.model!==target.model) return '차종 다름'
   const start=lessonStart(target), end=start+(target.minutes+v.buffer)*60000
   const conflict=lessons.some(other=>{
-    if (other.id===target.id || other.vehicle!==v.id || other.state==='cancelled') return false
+    if (other.id===target.id || (other.vehicle??other.held)!==v.id || other.state==='cancelled') return false
     const until=other.availableAt ? Date.parse(other.availableAt.replace(' ','T')+'+09:00')
       : lessonStart(other)+(other.minutes+v.buffer)*60000
     return start<until && lessonStart(other)<end
   })
-  return conflict ? '수업·이동 시간 겹침' : ''
+  if (conflict) return '수업·이동 시간 겹침'
+  return blocks.some(b=>b.vehicle===v.id && lessonStart(b)<end &&
+    start<Date.parse(b.availableAt.replace(' ','T')+'+09:00')) ? '외부 예약·정비 시간 겹침' : ''
 }
 
 const messages:Record<string,string>={
+  INVALID_BLOCK:'시작 시각과 소요 시간을 확인하세요. 일정을 날짜별로 나눠 등록해주세요.',
+  TEACHER_CONFLICT:'담당 교관이 같은 시간 다른 수업에 배정되어 있습니다.',
   SCHOOL_ACCESS_DENIED:'학원 접근 권한이 변경되었습니다. 담당자에게 확인해주세요.',
   ADMIN_REQUIRED:'위드그룹 관리자만 직원 권한을 변경할 수 있습니다.',
   MANAGER_REQUIRED:'차량 등록과 운행 중지는 학원 관리자에게 요청해주세요.',

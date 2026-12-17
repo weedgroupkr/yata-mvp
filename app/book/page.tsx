@@ -311,6 +311,7 @@ function BookContent() {
         <span>{date || '날짜 미선택'} · {time || '시간 미선택'} · 2시간</span>
         <span>{pickup.trim() || '시작 장소를 입력해주세요'}</span>
         <small>학원이 차량을 배정한 뒤 담당 교관이 예약을 확정합니다.</small>
+        <small>요청 시 차량 한 대를 임시 확보합니다. 응답이 늦어도 자동 취소되지 않습니다.</small>
       </div>
       {loggedIn && terms && !change && <section className="academyInfo" aria-label="예약 정보 제공 안내">
         <strong>{terms.name} · {instructor.name} 교관</strong>

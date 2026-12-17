@@ -11,6 +11,7 @@ import {
   dayNames, dispatchError, duties, monday, moveDay, openLesson,
   type Lesson, type School, type Week,
 } from '@/lib/dispatch'
+import { OutsideCalendar } from './outside-calendar'
 import { Appointment } from './appointment'
 import { Fleet, Staff, type Save } from './settings'
 import s from './desk.module.css'
@@ -130,7 +131,7 @@ function Desk({school, accessLost}:{school:School;accessLost:()=>void}) {
             <span>{dayNames[n]}</span><strong>{Number(date.slice(-2))}</strong>
             <small>{entries.length?entries.length+'건':'–'}</small></button>
         })}</div>
-        <p className={s.sub}>날짜별 건수는 요청과 확정을 합산합니다. 한국시간 기준 · {formatCheckedAt(checked)} 확인</p>
+        <p className={s.sub}>날짜별 건수는 야타 요청과 확정을 합산합니다. 외부 일정은 별도로 표시됩니다. 한국시간 기준 · {formatCheckedAt(checked)} 확인</p>
       </div>
       <div className={s.filters}>
         <label>담당 교관<select value={teacherId} onChange={e=>setTeacher(e.target.value)} disabled={busy}>
@@ -138,6 +139,7 @@ function Desk({school, accessLost}:{school:School;accessLost:()=>void}) {
         </select></label>
         <label>날짜 선택<input type="date" value={day} onChange={e=>{if(e.target.validity.valid && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) pickDay(e.target.value)}} disabled={busy}/></label>
       </div>
+      {data.blocks && <OutsideCalendar key={school.id+day} day={day} week={data} save={save} disabled={busy||loading||!school.open}/>}
       <div className={s.counts}>{(['all','unassigned','requested','confirmed'] as const).map(key=>
         <button key={key} aria-pressed={scope===key} onClick={()=>setScope(key)}>
           <span>{{all:'전체',unassigned:'미배차',requested:'요청',confirmed:'확정'}[key]}</span>
@@ -153,7 +155,7 @@ function Desk({school, accessLost}:{school:School;accessLost:()=>void}) {
         <h3>{daily.length?'조건에 맞는 수업이 없습니다.':'이 날짜에 등록된 수업이 없습니다.'}</h3>
         {daily.length || teacherId ? <button className={s.secondary} onClick={()=>{setTeacher('');setScope('all')}}>전체 수업 보기</button> :
           <p>날짜를 선택하면 예약 요청과 담당 교관을 확인할 수 있습니다.</p>}</div>}
-      <p className={s.sub}>배차와 예약 확정은 별도입니다. 차량을 배정한 뒤 담당 교관이 수업을 확정합니다. 수업 시작 후에는 배차를 수정할 수 없습니다.</p>
+      <p className={s.sub}>요청 시 차량을 임시 확보합니다. 직원이 차량을 배정한 뒤 담당 교관이 수업을 확정합니다. 배차만 해제하면 임시 확보는 유지됩니다. 수업 시작 후에는 배차를 수정할 수 없습니다.</p>
     </>}
     {data && tab==='vehicles' && data.duty!=='dispatcher' && <Fleet data={data} save={save} disabled={busy || !school.open || loading}/>}
     {data && tab==='staff' && data.duty==='admin' && <Staff data={data} save={save} busy={busy || loading} school={school}/>}

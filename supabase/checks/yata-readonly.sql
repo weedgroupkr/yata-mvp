@@ -11,7 +11,8 @@ expected(schema_name, table_name) as (
     ('yata_private','booking_events'),('yata_private','partner_academies'),
     ('yata_private','instructor_academies'),('yata_private','booking_academies'),
     ('yata_private','academy_members'), ('yata_private','academy_vehicles'), ('yata_private','academy_dispatch'),
-    ('yata_private','signup_receipts')
+    ('yata_private','signup_receipts'),('yata_private','lesson_calendar'),
+    ('yata_private','lesson_interest'),('yata_private','privacy_queue')
 ),
 -- Keep missing baseline tables visible and include newer application tables.
 scope as (
@@ -41,6 +42,8 @@ expected_rpc(name, anon_allowed) as (
     ('create_lesson_log',false), ('submit_booking_review',false), ('admin_list_bookings',false),
     ('get_booking_history',false), ('admin_record_booking_contact',false), ('admin_save_academy',false),
     ('admin_academy_overview',false), ('admin_assign_academy',false), ('admin_academy_monthly',false),
+    ('desk_block',false),('release_desk_block',false),('set_lesson_interest',false),('my_lesson_updates',false),
+    ('submit_privacy_request',false),('review_privacy_request',false),('ops_overview',false),
     ('bookable_lesson_times',true), ('request_priced_lesson',false), ('set_lesson_price',false), ('save_teaching_profile',false),
     ('get_booking_academy',true), ('dispatch_schools',false), ('dispatch_week',false),
     ('dispatch_vehicle',false),('dispatch_member',false),('dispatch_assign',false),('dispatch_for_coach',false)
@@ -64,6 +67,10 @@ expected_trigger(table_name, trigger_name, fn) as (
          ('bookings','booking_academy_confirm','snapshot_booking_academy'),
          ('bookings','booking_dispatch_guard','dispatch_booking_change'),
          ('bookings','booking_dispatch_required','require_lesson_dispatch'),
+         ('bookings','calendar_status','calendar_status'),
+         ('booking_academies','reserve_lesson_car','reserve_lesson_car'),
+         ('academy_vehicles','calendar_vehicle_guard','calendar_vehicle_guard'),
+         ('academy_dispatch','follow_assignment','follow_assignment'),
          ('lesson_logs','check_taught_minutes','check_taught_minutes'),
          ('profiles','capture_signup_notice','capture_signup_notice'),
          ('instructors','instructors_sync_service_regions','sync_profile_service_regions'),
@@ -158,7 +165,7 @@ checks(category, target, result, note) as (
     case when t.oid is null then 'MISSING'
          when t.tgenabled in ('O','A') and p.proname=e.fn and n.nspname='yata_private'
            then 'OK' else 'REVIEW' end, '트리거 활성화 및 연결된 함수 확인'
-  from expected_trigger e join relations r on r.schema_name='public' and r.table_name=e.table_name
+  from expected_trigger e join relations r on r.schema_name=case when e.table_name in ('booking_academies','academy_vehicles','academy_dispatch') then 'yata_private' else 'public' end and r.table_name=e.table_name
   left join pg_catalog.pg_trigger t on t.tgrelid=r.relid and t.tgname=e.trigger_name and not t.tgisinternal
   left join pg_catalog.pg_proc p on p.oid=t.tgfoid
   left join pg_catalog.pg_namespace n on n.oid=p.pronamespace

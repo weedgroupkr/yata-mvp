@@ -16,6 +16,7 @@ function SignupContent() {
   const next = authNext(searchParams.get('next'))
 
   const registering = next === '/instructor/register'
+  const updates = next === '/updates'
   const [role, setRole] = useState<Role | null>(registering ? 'instructor' : next ? 'learner' : null)
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
@@ -67,7 +68,7 @@ function SignupContent() {
       setMessage(
         role === 'instructor'
           ? '교관 계정 회원가입이 완료되었습니다. 이메일 인증 후 로그인하면 교관 등록으로 이동합니다.'
-          : next
+          : updates ? '회원가입이 완료되었습니다. 이메일 인증 후 로그인해 내 소식을 확인해주세요.' : next
             ? '소비자 계정 회원가입이 완료되었습니다. 이메일 인증 후 이 화면의 로그인 버튼으로 돌아오면 선택한 예약 내용을 이어갈 수 있습니다.'
             : '소비자 계정 회원가입이 완료되었습니다. 이메일 인증 후 로그인해주세요.',
       )
@@ -92,9 +93,9 @@ function SignupContent() {
     <main className="authShell">
       <section className="authCard wide">
         <div className="eyebrow">JOIN YA TA</div>
-        <h1>{registering ? '교관 가입을 시작합니다' : next ? '예약을 계속하려면 가입해주세요' : '야 타 시작하기'}</h1>
+        <h1>{updates ? '지역 알림과 내 소식' : registering ? '교관 가입을 시작합니다' : next ? '예약을 계속하려면 가입해주세요' : '야 타 시작하기'}</h1>
         <p>
-          {registering ? '교관을 선택하고 가입한 뒤 소속과 수업 정보를 등록해주세요.' : next
+          {updates ? '가입 후 지역과 희망 시간대를 설정할 수 있습니다.' : registering ? '교관을 선택하고 가입한 뒤 소속과 수업 정보를 등록해주세요.' : next
             ? '이 탭에서 가입을 마친 후 예약을 이어갈 수 있습니다. 새 탭에서는 시작 장소를 다시 확인해주세요.'
             : '먼저 어떤 방식으로 야 타를 이용할지 선택해주세요.'}
         </p>

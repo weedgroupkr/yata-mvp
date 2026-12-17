@@ -324,6 +324,74 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
       sql("set yata.fixture = 'isolated';\n"+source('tests/database-first-lesson.sql'))
       assert.equal(snapshot(),before)
     })
+    await t.test('school calendar holds, external reservations, late alerts, requests and access boundaries', () => {
+      const file=source('supabase/releases/lesson_calendar.sql')
+      const snapshot=()=>sql("select md5(coalesce(jsonb_agg(b order by b.id)::text,'')) from public.bookings b")
+      const before=snapshot()
+      const broken=file.replace("notify pgrst, 'reload schema';",'select 1/0;')
+      assert.notEqual(file,broken)
+      assert.throws(()=>sql(broken),/division by zero/)
+      assert.equal(sql("select to_regclass('yata_private.lesson_calendar') is null"),'t')
+      sql(file)
+      assert.equal(snapshot(),before)
+      sql("set yata.fixture = 'isolated';\n"+source('tests/database-calendar.sql'))
+      assert.equal(snapshot(),before)
+      const checks=sql('begin read only;\n'+audit+';\nrollback;')
+      for(const name of ['desk_block','release_desk_block','my_lesson_updates','set_lesson_interest','ops_overview','submit_privacy_request','review_privacy_request']){
+        assert.ok(checks.includes('OK|rpc|'+name+'('),name)
+      }
+    })
+    await t.test('two different instructors sharing one car admit only one overlapping request', async () => {
+      const first='10000000-0000-4000-8000-000000000003'
+      const second='10000000-0000-4000-8000-000000000004'
+      const one='10000000-0000-4000-8000-000000000002'
+      const two=sql("select id from public.instructors where user_id='20000000-0000-4000-8000-000000000001'")
+      const day="(now() at time zone 'Asia/Seoul')::date+4"
+      sql(`insert into public.instructor_availability(instructor_id,lesson_date,start_time,is_available)
+        values ('${one}',${day},'15:00',true),('${two}',${day},'15:00',true);`)
+      assert.equal(sql(`select count(*) from public.bookable_lesson_times() where lesson_date=${day} and start_time='15:00'`),'2')
+      function hold(actor, coach, label) {
+        const p = spawn(join(bin,'psql'), connection, { cwd: tmp, env: { ...env, PGAPPNAME: label } })
+        let stderr = ''
+        p.stderr.on('data', data => { stderr += data })
+        p.stdout.resume()
+        const ended = new Promise((resolve, reject) => {
+          p.once('error', reject)
+          p.once('close', status => resolve({ status, stderr }))
+        })
+        p.stdin.write(`begin; set local role authenticated; set local request.jwt.claim.sub='${actor}';
+          select public.request_priced_lesson('${coach}','주차',${day},'15:00',120,'QA',90000,
+            public.get_booking_academy('${coach}',null),'Fixture car','2026-12-17');\n`)
+        return { p, ended }
+      }
+      async function waitFor(label, predicate) {
+        for (let i=0;i<120;i++) {
+          if (sql(`select exists(select 1 from pg_stat_activity where application_name='${label}' and ${predicate})`)==='t') return
+          await sleep(25)
+        }
+        throw new Error('Could not observe the expected concurrent session ' + label)
+      }
+      const a=hold(first,one,'hold_one')
+      let b
+      try {
+        await waitFor('hold_one',"state='idle in transaction' and query like '%request_priced_lesson%'")
+        b=hold(second,two,'hold_two')
+        await waitFor('hold_two',"wait_event_type='Lock'")
+        a.p.stdin.end('commit;\n')
+        b.p.stdin.end('commit;\n')
+        const [winner,loser]=await Promise.all([a.ended,b.ended])
+        assert.equal(winner.status,0,winner.stderr)
+        assert.notEqual(loser.status,0)
+        assert.match(loser.stderr,/SLOT_UNAVAILABLE/)
+        assert.equal(sql(`select count(*) from public.bookings where lesson_date=${day}`),'1')
+        assert.equal(sql("select count(*) from yata_private.lesson_calendar where source='yata' and released_at is null"),'1')
+        assert.equal(sql(`select count(*) from public.bookable_lesson_times() where lesson_date=${day} and start_time='15:00'`),'0')
+        assert.equal(sql(`select count(*) from yata_private.booking_events e join public.bookings b on b.id=e.booking_id
+          where b.lesson_date=${day} and e.event_type='created'`),'1')
+      } finally {
+        for(const session of [a,b]) if(session && session.p.exitCode===null)session.p.kill()
+      }
+    })
   } finally {
     if (started) run('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop'])
     rmSync(tmp, { recursive: true, force: true })

@@ -10,7 +10,7 @@ export function ServiceNotice({privacy=false,children}:{privacy?:boolean;childre
     <header>
       <span>YA TA　/　주식회사 위드그룹</span>
       <h1>{privacy?'개인정보처리방침':'이용약관'}</h1>
-      <p>시행일 {version} · 문서 버전 {version}</p>
+      <p>시행일 {version.slice(0,10)} · 문서 버전 {version}</p>
     </header>
     <nav aria-label="이용 안내 문서">
       <Link href="/terms" aria-current={!privacy?'page':undefined}>이용약관</Link>
