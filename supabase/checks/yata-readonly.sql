@@ -108,7 +108,8 @@ checks(category, target, result, note) as (
   select 'protected_columns', c.rolname || ' / ' || r.label || '.' || x.col,
     case when a.attnum is null then 'MISSING'
          when pg_catalog.has_column_privilege(c.role_id,r.relid,a.attnum,'UPDATE')
-         then 'REVIEW' else 'OK' end, '직접 수정 권한 확인'
+           or (x.col='base_price_2h' and pg_catalog.has_column_privilege(c.role_id,r.relid,a.attnum,'INSERT'))
+         then 'REVIEW' else 'OK' end, '직접 수정 권한과 요금 직접 등록 권한 확인'
   from (values ('profiles','role'),('instructors','active'),('instructors','insurance_verified'),('instructors','base_price_2h')) as x(tbl,col)
     join relations r on r.schema_name='public' and r.table_name=x.tbl cross join clients c
     left join pg_catalog.pg_attribute a on a.attrelid=r.relid and a.attname=x.col and not a.attisdropped
