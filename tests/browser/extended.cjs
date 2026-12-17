@@ -408,7 +408,9 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.getByLabel('이름', { exact: true }).fill('검증 사용자')
     await guest.getByLabel('이메일', { exact: true }).fill('fixture@example.invalid')
     await guest.getByLabel('비밀번호', { exact: true }).fill('fixture-password-long')
-    await guest.getByRole('checkbox').check()
+    await guest.getByRole('checkbox',{name:/이용약관/}).check()
+    assert.equal(await guest.getByRole('button',{name:'소비자로 가입하기'}).isDisabled(),true)
+    await guest.getByRole('checkbox',{name:/개인정보처리방침/}).check()
     await guest.getByRole('button', { name: '소비자로 가입하기' }).click()
     await guest.getByRole('status').filter({ hasText: '발송 한도' }).waitFor()
     guestState.signupLimit = false
@@ -416,6 +418,8 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.getByRole('status').filter({ hasText: '회원가입이 완료' }).waitFor()
     const signup = guestState.calls.filter(c => c.name === 'signup').at(-1)
     const cleanNext = '/book?instructor=' + instructor.id + '&location=required'
+    assert.equal(signup.payload.data.terms_accepted,'2026-12-17')
+    assert.equal(signup.payload.data.privacy_read,'2026-12-17')
     assert.equal(signup.payload.data.post_auth_next, cleanNext)
     assert.ok(!JSON.stringify(signup.payload).includes('pickup'))
     assert.equal(await guest.locator('main').getByRole('link', { name: '로그인', exact: true }).getAttribute('href'), '/login?next=' + encodeURIComponent(cleanNext))
@@ -710,7 +714,9 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await request.isDisabled(), true)
     await time.selectOption('10:00')
     await guest.getByRole('region', { name: '수업 제공 학원' }).getByRole('heading').waitFor()
-    assert.equal(await request.isEnabled(), true)
+    const sharing = guest.getByRole('checkbox',{name:/예약 정보 제공에 동의/})
+    await sharing.check()
+    assert.equal(await request.isEnabled(),true)
     await guest.getByPlaceholder('예: 서울 강남구 역삼동').fill('보존할 장소')
     guestState.slots = [{ instructor_id: instructor.id, lesson_date: '2030-06-18', start_time: '15:00' }]
     await guest.getByRole('button', { name: '가능 시간 새로고침' }).click()
@@ -723,6 +729,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await request.isDisabled(), true)
     assert.equal(await guest.getByPlaceholder('예: 서울 강남구 역삼동').inputValue(), '')
     await guest.getByLabel('시작 장소', { exact: true }).fill('보존할 장소')
+    await sharing.check()
     guestState.changedPrice=103000
     await request.click()
     await guest.getByText('수업 조건이 바뀌어 접수하지 않았습니다.').waitFor()
@@ -734,6 +741,8 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.getByRole('region',{name:'수업 제공 학원'}).getByRole('heading').waitFor()
     assert.equal(await guest.getByLabel('시작 장소', {exact:true}).inputValue(),'보존할 장소')
     console.log('PASS changed offer prevents submission and preserves pickup until explicit acknowledgement')
+    assert.equal(await sharing.isChecked(),false)
+    await sharing.check()
     guestState.conflict = true
     await request.click()
     await guest.getByText('선택한 시간은 마감되었습니다.', { exact: false }).waitFor()
@@ -745,6 +754,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     guestState.conflict = false
     guestState.fail = 'request_priced_lesson'
     await guest.goto(book)
+    await sharing.check()
     await request.click()
     await guest.getByText('접수 결과를 확인하지 못했습니다.', { exact: false }).waitFor()
     assert.equal(await request.isDisabled(), true)

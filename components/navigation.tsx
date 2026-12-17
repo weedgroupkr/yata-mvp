@@ -40,7 +40,7 @@ function createAccountStore() {
 
 const Account = createContext<ReturnType<typeof createAccountStore> | null>(null)
 
-function useAccount() {
+export function useAccount() {
   const store = useContext(Account)
   if (!store) throw new Error('AccountProvider missing')
   // A returning session can arrive while Next is still hydrating one of the menus.

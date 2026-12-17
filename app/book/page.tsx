@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { CalendarDays, CheckCircle2, Clock3, MapPin } from 'lucide-react'
 import { AcademyInfo, type Academy } from '@/components/academy-info'
+import { bookingDisclosureVersion } from '@/lib/notices'
+import { useAccount } from '@/components/navigation'
 import { BookingGuidance } from '@/components/booking-guidance'
 import { LocationLink } from '@/components/location-link'
 import { supabase } from '@/lib/supabase'
@@ -24,6 +26,8 @@ function Loading() {
 
 function BookContent() {
   const router = useRouter()
+  const {loggedIn} = useAccount()
+  const [acceptedOffer, setAcceptedOffer] = useState('')
   const sp = useSearchParams()
   const id = sp.get('instructor') || ''
   const [instructor, setInstructor] = useState<Instructor | null>(null)
@@ -56,6 +60,7 @@ function BookContent() {
       setAcademyReady(false)
       setInstructor(null)
       setTerms(null)
+      setAcceptedOffer('')
       setChange(null)
       setUncertain(false)
       if (!id) { setError('교관 정보가 없습니다. 교관을 다시 선택해주세요.'); return }
@@ -100,6 +105,9 @@ function BookContent() {
     return () => { controller.abort(); pending.current?.abort() }
   }, [id, sp, retry])
 
+  const offerKey = terms && instructor ? JSON.stringify([id,terms,instructor.name,instructor.vehicle,instructor.base_price_2h]) : ''
+  const agreed = !!offerKey && acceptedOffer === offerKey
+  useEffect(()=>{if (!loggedIn) setAcceptedOffer('')},[loggedIn])
   const dates = Array.from(new Set(slots.map(s => s.lesson_date)))
   const times = slots.filter(s => s.lesson_date === date).map(s => s.start_time)
   const busy = saving || refreshing || checkingOffer
@@ -152,6 +160,7 @@ function BookContent() {
         setError('현재 예약을 받을 수 없습니다. 다른 교관을 선택해주세요.')
         return
       }
+      setAcceptedOffer('')
       setChange({previous:instructor.base_price_2h,school:terms.name||'',refund:terms.refund_policy||'',vehicle:instructor.vehicle})
       setInstructor(profile.data as Instructor)
       if (!profile.data.specialties?.includes(purpose)) setPurpose('')
@@ -193,10 +202,15 @@ function BookContent() {
         navigating = true
         return
       }
+      if (!agreed) {
+        setError('예약 정보 제공에 동의해야 학원에 요청을 전달할 수 있습니다.')
+        return
+      }
       submitted = true
       const result = await supabase.rpc('request_priced_lesson', {
         p_instructor_id: id, p_lesson_type: purpose, p_lesson_date: date, p_start_time: time,
         p_duration_minutes: 120, p_pickup_text: pickup.trim(),
+        p_disclosure_version: bookingDisclosureVersion,
         p_expected_amount: instructor.base_price_2h, p_expected_academy: terms, p_expected_vehicle: instructor.vehicle,
       })
       if (result.error) {
@@ -295,11 +309,21 @@ function BookContent() {
         <span>{pickup.trim() || '시작 장소를 입력해주세요'}</span>
         <small>교관의 확인 후 예약이 확정됩니다.</small>
       </div>
+      {loggedIn && terms && !change && <section className="academyInfo" aria-label="예약 정보 제공 안내">
+        <strong>{terms.name} · {instructor.name} 교관</strong>
+        <p>예약 식별정보, 연수 목적·일시, 희망 장소, 금액과 상태를 일정 확인, 배차, 교육 진행 및 취소·환불 처리에 제공합니다. 상세 장소는 담당 교관이 확인합니다.</p>
+        <p>관련 업무와 분쟁 처리 목적 달성 후 파기하며 법령상 보존 의무가 있으면 해당 기간만 보관합니다. 거부해도 검색할 수 있으나 이 예약은 요청할 수 없습니다.</p>
+        <label style={{display:'flex',alignItems:'center',gap:10,cursor:'pointer'}}>
+          <input type="checkbox" checked={agreed} disabled={busy || uncertain}
+            style={{width:20,height:20,margin:0,flexShrink:0}} onChange={e=>setAcceptedOffer(e.target.checked?offerKey:'')}/>
+          예약 정보 제공에 동의합니다 (필수)
+        </label>
+      </section>}
       {uncertain && <div role="alert" className="bookingError">
         접수 결과를 확인하지 못했습니다. 중복 요청을 피하려면 <Link className="textLink" href="/bookings">내 예약에서 접수 여부를 확인해주세요.</Link>
       </div>}
       <button type="button" className="primaryBtn full" onClick={submit}
-        disabled={busy || !!change || !terms || uncertain || !selected || !purpose || !academyReady || !pickup.trim()}>
+        disabled={busy || (loggedIn && !agreed) || !!change || !terms || uncertain || !selected || !purpose || !academyReady || !pickup.trim()}>
         <CheckCircle2 size={18}/>{saving ? '예약 가능 여부 최종 확인 중...' : '예약 요청하기'}
       </button>
       <p className="helper">예약 요청만 접수되며 결제는 진행되지 않습니다. 확정 상태는 내 예약에서 확인해주세요.</p>

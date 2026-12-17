@@ -13,6 +13,33 @@ begin
   then raise exception 'YATA_SCHEMA_CHECK_REQUIRED'; end if;
 end $check$;
 
+-- Keep each new signup receipt separate from editable profile metadata.
+-- Only record explicit current versions. Earlier accounts remain untouched.
+create table yata_private.signup_receipts (
+  account_id uuid primary key references auth.users(id) on delete cascade,
+  terms_version text not null, privacy_version text not null,
+  recorded_at timestamptz not null default clock_timestamp()
+);
+alter table yata_private.signup_receipts enable row level security;
+revoke all on table yata_private.signup_receipts from public,anon,authenticated;
+create function yata_private.capture_signup_notice() returns trigger
+language plpgsql security definer set search_path='' as $
+begin
+  insert into yata_private.signup_receipts(account_id,terms_version,privacy_version)
+    select u.id,u.raw_user_meta_data->>'terms_accepted',u.raw_user_meta_data->>'privacy_read'
+    from auth.users u where u.id=new.id and u.raw_user_meta_data->>'terms_accepted'='2026-12-17'
+      and u.raw_user_meta_data->>'privacy_read'='2026-12-17'
+    on conflict(account_id) do nothing;
+  return null;
+end $;
+revoke all on function yata_private.capture_signup_notice() from public,anon,authenticated;
+create trigger capture_signup_notice after insert on public.profiles
+  for each row execute function yata_private.capture_signup_notice();
+
+alter table yata_private.booking_academies
+  add column disclosure_version text,
+  add column disclosed_at timestamptz;
+
 -- A new instructor has no agreed rate. Never rewrite existing instructor records here.
 alter table public.instructors alter column base_price_2h set default 0;
 
@@ -96,11 +123,12 @@ grant execute on function public.bookable_lesson_times(),yata_private.bookable_l
 -- The quote is exactly the public terms the learner saw. The existing booking function still
 -- owns all time checks, user checks, conflict locks, amount calculation and the snapshot.
 create function yata_private.request_priced_lesson(p_instructor_id uuid,p_lesson_type text,p_lesson_date date,
-  p_start_time text,p_duration_minutes integer,p_pickup_text text,p_expected_amount integer,p_expected_academy jsonb,p_expected_vehicle text)
+  p_start_time text,p_duration_minutes integer,p_pickup_text text,p_expected_amount integer,p_expected_academy jsonb,p_expected_vehicle text,p_disclosure_version text)
 returns uuid language plpgsql security definer set search_path='' as $$
-declare i public.instructors; terms jsonb;
+declare i public.instructors; terms jsonb; created uuid;
 begin
   if auth.uid() is null then raise exception 'AUTH_REQUIRED'; end if;
+  if p_disclosure_version is distinct from '2026-12-17' then raise exception 'DISCLOSURE_REQUIRED'; end if;
   select * into i from public.instructors where id=p_instructor_id and active for share;
   if not found then raise exception 'INSTRUCTOR_NOT_BOOKABLE'; end if;
   perform 1 from yata_private.instructor_academies l join yata_private.partner_academies a on l.academy_id=a.id
@@ -113,18 +141,22 @@ begin
   if not exists(select 1 from yata_private.bookable_lesson_times() s
     where s.instructor_id=i.id and s.lesson_date=p_lesson_date and s.start_time=p_start_time)
     then raise exception 'SLOT_UNAVAILABLE'; end if;
-  return public.create_booking_request(i.id,p_lesson_type,p_lesson_date,p_start_time,p_duration_minutes,p_pickup_text);
+  created:=public.create_booking_request(i.id,p_lesson_type,p_lesson_date,p_start_time,p_duration_minutes,p_pickup_text);
+  update yata_private.booking_academies set disclosure_version=p_disclosure_version,disclosed_at=clock_timestamp()
+    where booking_id=created;
+  if not found then raise exception 'ACADEMY_UNAVAILABLE'; end if;
+  return created;
 end $$;
 create function public.request_priced_lesson(p_instructor_id uuid,p_lesson_type text,p_lesson_date date,
-  p_start_time text,p_duration_minutes integer,p_pickup_text text,p_expected_amount integer,p_expected_academy jsonb,p_expected_vehicle text)
+  p_start_time text,p_duration_minutes integer,p_pickup_text text,p_expected_amount integer,p_expected_academy jsonb,p_expected_vehicle text,p_disclosure_version text)
 returns uuid language sql security invoker set search_path='' begin atomic
   select yata_private.request_priced_lesson(p_instructor_id,p_lesson_type,p_lesson_date,p_start_time,p_duration_minutes,
-    p_pickup_text,p_expected_amount,p_expected_academy,p_expected_vehicle);
+    p_pickup_text,p_expected_amount,p_expected_academy,p_expected_vehicle,p_disclosure_version);
 end;
-revoke all on function public.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text),
-  yata_private.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text) from public,anon,authenticated;
-grant execute on function public.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text),
-  yata_private.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text) to authenticated;
+revoke all on function public.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text,text),
+  yata_private.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text,text) from public,anon,authenticated;
+grant execute on function public.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text,text),
+  yata_private.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text,text) to authenticated;
 revoke execute on function public.create_booking_request(uuid,text,date,text,integer,text) from public,anon,authenticated;
 
 -- Keep all existing validation and cancellation logic. Also cover the never-registered fleet.

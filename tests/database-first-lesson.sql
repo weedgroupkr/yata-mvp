@@ -7,9 +7,13 @@ declare
 begin
   assert current_setting('yata.fixture',true)='isolated';
   assert not has_function_privilege('authenticated','public.create_booking_request(uuid,text,date,text,integer,text)','execute');
-  assert not has_function_privilege('anon','public.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text)','execute');
+  assert not has_function_privilege('anon','public.request_priced_lesson(uuid,text,date,text,integer,text,integer,jsonb,text,text)','execute');
   assert has_function_privilege('anon','public.bookable_lesson_times()','execute');
   insert into auth.users(id,email_confirmed_at) values(admin_id,now()),(learner,now()),(coach,now());
+  assert not exists(select 1 from yata_private.signup_receipts where account_id=learner);
+  insert into auth.users(id,raw_user_meta_data) values(gen_random_uuid(),'{"terms_accepted":"2026-12-17","privacy_read":"2026-12-17"}'::jsonb);
+  assert (select count(*)=1 from yata_private.signup_receipts);
+  assert not has_table_privilege('authenticated','yata_private.signup_receipts','select');
   insert into public.admin_users(user_id) values(admin_id);
   insert into public.instructors(user_id,name,area,active,insurance_verified,dual_brake,specialties,licenses,vehicle)
     values(coach,'Coach','Test',false,true,true,array['주차'],array['2종'],'Model') returning id into i;
@@ -45,18 +49,21 @@ begin
   assert (select lesson_date=today+2 from public.bookable_lesson_times() where instructor_id=i);
   perform set_config('request.jwt.claim.sub',learner::text,true);
   quote:=public.get_booking_academy(i,null);
+  begin perform public.request_priced_lesson(i,'주차',today+2,'10:00',120,'Test',90000,quote,'Model',null); assert false;
+    exception when raise_exception then assert sqlerrm='DISCLOSURE_REQUIRED'; end;
   wrong:=quote||'{"refund_policy":"OLD"}'::jsonb;
-  begin perform public.request_priced_lesson(i,'주차',today+2,'10:00',120,'Test',80000,quote,'Model'); assert false;
+  begin perform public.request_priced_lesson(i,'주차',today+2,'10:00',120,'Test',80000,quote,'Model','2026-12-17'); assert false;
     exception when raise_exception then assert sqlerrm='OFFER_CHANGED'; end;
-  begin perform public.request_priced_lesson(i,'주차',today+2,'10:00',120,'Test',90000,wrong,'Model'); assert false;
+  begin perform public.request_priced_lesson(i,'주차',today+2,'10:00',120,'Test',90000,wrong,'Model','2026-12-17'); assert false;
     exception when raise_exception then assert sqlerrm='OFFER_CHANGED'; end;
-  begin perform public.request_priced_lesson(i,'주차',today+3,'10:00',120,'Test',90000,quote,'Model'); assert false;
+  begin perform public.request_priced_lesson(i,'주차',today+3,'10:00',120,'Test',90000,quote,'Model','2026-12-17'); assert false;
     exception when raise_exception then assert sqlerrm='SLOT_UNAVAILABLE'; end;
-  b:=public.request_priced_lesson(i,'주차',today+2,'10:00',120,'Test',90000,quote,'Model');
+  b:=public.request_priced_lesson(i,'주차',today+2,'10:00',120,'Test',90000,quote,'Model','2026-12-17');
   assert not exists(select 1 from public.bookable_lesson_times() where instructor_id=i);
   perform set_config('request.jwt.claim.sub',admin_id::text,true);
   begin perform public.set_lesson_price(school,i,90000,99000); assert false;
     exception when raise_exception then assert sqlerrm='PENDING_REQUESTS'; end;
+  assert (select disclosure_version='2026-12-17' and disclosed_at is not null from yata_private.booking_academies where booking_id=b);
   perform public.dispatch_assign(school,b,v,null,'requested');
   perform set_config('request.jwt.claim.sub',coach::text,true);
   perform public.instructor_transition_booking(b,'confirmed');
