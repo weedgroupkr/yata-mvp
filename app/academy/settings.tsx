@@ -14,7 +14,7 @@ export function Fleet({data,save,disabled}:{data:Week;save:Save;disabled:boolean
   async function submit(event:FormEvent) {
     event.preventDefault()
     if(disabled || !selected || !label.trim())return
-    if(!data.vehicles.some(v=>v.active) && !window.confirm('첫 운행 차량을 등록하면 이후 수업은 배차를 마쳐야 확정할 수 있습니다. 등록할까요?')) return
+    if(!data.vehicles.some(v=>v.active) && !window.confirm('첫 운행 차량을 등록할까요? 수강생에게 같은 차종의 수업 일정이 공개될 수 있습니다.')) return
     if(await save('dispatch_vehicle',{vehicle:null,display_label:label.trim(),model_name:selected,
       gap,enabled:true,expected:null},'운행 차량을 등록했습니다.')){name('');pick('');change(20)}
   }
@@ -43,7 +43,7 @@ export function Fleet({data,save,disabled}:{data:Week;save:Save;disabled:boolean
           </select></label>
           <button type="submit" className={s.primary} disabled={disabled || !selected || !label.trim()}>차량 등록</button>
         </form>}
-      <p className={s.help}>차량을 한 번 등록하면 배차 후 교관이 수업을 확정합니다. 수업과 이동 시간이 겹치는 차량은 선택할 수 없습니다.</p>
+      <p className={s.help}>첫 수업부터 차량을 배정한 뒤 교관이 확정합니다. 수업과 이동 시간이 겹치는 차량은 선택할 수 없습니다.</p>
     </section>
     <section className={s.sheet}>
       <h2>보유 차량 {data.vehicles.length}대</h2>

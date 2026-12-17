@@ -89,8 +89,8 @@ export function FirstLesson({school, linked, today}:{
         {result.first && coach ? <p>가장 빠른 일정 · {formatLessonDay(result.first.lesson_date)} {result.first.start_time} · {coach.name} 교관
           {' '}<Link prefetch={false} href={'/instructors/'+coach.id+'?from=list&date='+result.first.lesson_date+'&time='+encodeURIComponent(result.first.start_time)}>수강생 화면 확인 →</Link></p>
           : !result.complete ? <p><Link href="/admin/instructors">교관 승인 관리</Link>에서 공개 여부를 확인하고 교관의 요금·보험·보조브레이크·종별·교육 분야를 확인하세요.</p>
-          : <p>계약 기간 안에 공개한 미래 일정이 없습니다. 교관에게 가능 시간 등록을 요청하세요.</p>}
-        <small>한국시간 {formatCheckedAt(result.checked)} 기준 · 예약이나 배차를 생성하지 않습니다. 차량 배정은 학원 센터에서 별도로 확인하세요.</small>
+          : <p>계약 기간 안에 공개한 미래 일정이 없습니다. 가능 시간과 해당 차종의 운행 차량·배차를 확인하세요.</p>}
+        <small>한국시간 {formatCheckedAt(result.checked)} 기준 · 예약이나 배차를 생성하지 않습니다. 학원 계약과 차량의 운행·이동 시간을 반영합니다. 요청 접수 후 학원 센터에서 차량을 배정하세요.</small>
       </div>}
     </>}
   </div>

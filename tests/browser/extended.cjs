@@ -27,7 +27,13 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       state.calls.push({ name, method, payload })
       let status = 200, body = null
       if (state.fail === name) { status = 503; body = { message: name === 'instructor_availability' ? 'SLOT_CONFLICT' : 'fixture failure' } }
-      else if (name === 'create_booking_request' && state.conflict) {
+      else if (name==='request_priced_lesson' && state.changedPrice) {
+        state.instructor.base_price_2h=state.changedPrice
+        state.academy.refund_policy='변경된 환불 기준'
+        state.changedPrice=0
+        status=409; body={message:'OFFER_CHANGED'}
+      }
+      else if (name === 'request_priced_lesson' && state.conflict) {
         status = 409; body = { message: 'SLOT_CONFLICT' }
       }
       else if (name === 'signup') {
@@ -42,7 +48,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       else if (name === 'logout') body = {}
       else if (name === 'profiles') { if (method === 'PATCH') Object.assign(state.profile, payload); body = state.profile }
       else if (name === 'get_booking_academy') body = state.academyId && state.academy ? state.academy.status === 'active' ? { name: state.academy.name, address: state.academy.address, public_phone: state.academy.public_phone, refund_policy: state.academy.refund_policy, booking_allowed: true } : { booking_allowed: false } : null
-      else if (name === 'admin_academy_overview') { if (state.role !== 'admin') { status = 403; body = { message: 'ADMIN_REQUIRED' } } else body = { academies: state.academy ? [state.academy] : [], instructors: [{ id: instructor.id, name: instructor.name, area: instructor.area, academy_id: state.academyId }] } }
+      else if (name === 'admin_academy_overview') { if (state.role !== 'admin') { status = 403; body = { message: 'ADMIN_REQUIRED' } } else body = { academies: state.academy ? [state.academy] : [], instructors: [{ id: instructor.id, name: instructor.name, area: instructor.area, base_price_2h:state.instructor.base_price_2h, academy_id: state.academyId }] } }
       else if (name === 'admin_save_academy') { state.academy = { ...payload.academy_data, id: payload.target_academy_id || '66666666-6666-4666-8666-666666666666' }; body = state.academy.id }
       else if (name === 'admin_assign_academy') { state.academyId = payload.target_academy_id; body = null }
       else if (name === 'admin_academy_monthly') body = state.academy ? [{ id: state.academy.id, name: state.academy.name, total: 0, requested: 0, confirmed: 0, completed: 0, cancelled: 0, completed_amount: 0 }] : []
@@ -71,6 +77,13 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       else if (name === 'instructors' && url.searchParams.get('id')?.startsWith('in.')) body = state.instructor.active ? [state.instructor] : []
       else if (name === 'instructors') body = url.searchParams.has('id') || url.searchParams.has('user_id') ? (state.hasInstructor ? state.instructor : null) : (state.directory ?? [state.instructor])
       else if (name === 'instructor_service_regions') body = [{ instructor_id: instructor.id, region_name: '서울 강남' }]
+      else if (name === 'bookable_lesson_times') body = state.slots
+      else if (name === 'set_lesson_price' && state.role==='admin') {
+        assert.equal(payload.expected,state.instructor.base_price_2h)
+        assert.equal(payload.school,state.academyId)
+        assert.equal(payload.coach,instructor.id)
+        state.instructor.base_price_2h=payload.amount
+      }
       else if (name === 'instructor_availability') {
         if (method === 'POST') state.slots = payload.map((slot, index) => ({ ...slot, id: `fixture-slot-${index}` }))
         if (method === 'DELETE') state.slots = []
@@ -370,7 +383,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await guest.evaluate(()=>sessionStorage.getItem('yata:compare:v1')),null)
     console.log('PASS comparison selection cap, fresh academy and schedule, keyboard, compact screens and withdrawn profiles')
     guestState.directory = null
-    guestState.fail = 'instructor_availability'
+    guestState.fail = 'bookable_lesson_times'
     await guest.goto(origin)
     await guest.locator('.instructorCard').getByText('상세에서 일정 다시 확인', { exact: false }).waitFor()
     assert.match(await guest.locator('.instructorCard').innerText(), /90,000원/)
@@ -528,13 +541,13 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await admin.getByRole('button', { name: '목록 새로고침' }).click()
     const checkTimes = admin.getByRole('button', { name: '공개 일정 확인', exact: true })
     await checkTimes.waitFor()
-    assert.equal(adminState.calls.filter(c => c.name === 'instructor_availability').length, 0)
+    assert.equal(adminState.calls.filter(c => c.name === 'bookable_lesson_times').length, 0)
     await checkTimes.click()
     await admin.getByText('일정 등록 0명 · 일정 미등록 1명', { exact: false }).waitFor()
     adminState.slots = [{ instructor_id: instructor.id, lesson_date: '2030-06-17', start_time: '15:00' }]
     await checkTimes.click()
     await admin.getByText('향후 공개 일정 1개', { exact: true }).waitFor()
-    adminState.fail = 'instructor_availability'
+    adminState.fail = 'bookable_lesson_times'
     await checkTimes.click()
     await admin.getByText('공개 일정을 확인하지 못했습니다.', { exact: false }).waitFor()
     assert.equal(await admin.locator('.scheduleCount').count(), 0)
@@ -606,6 +619,16 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await admin.getByLabel(instructor.name + ' 소속 학원', { exact: true }).selectOption(adminState.academy.id)
     await admin.getByRole('button', { name: '연결 저장', exact: true }).click()
     await admin.getByText('교관의 학원 연결을 저장했습니다.', { exact: true }).waitFor()
+    const rateField=admin.getByLabel(instructor.name+' 2시간 요금 (원)',{exact:true})
+    const rateSave=admin.getByRole('button',{name:'요금 저장',exact:true})
+    await rateField.fill('0')
+    assert.equal(await rateSave.isDisabled(),true)
+    await rateField.fill('97000')
+    await rateSave.click()
+    await admin.getByText('기본 2시간 · 97,000원',{exact:true}).waitFor()
+    assert.equal(adminState.instructor.base_price_2h,97000)
+    assert.equal(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    console.log('PASS operator can set the linked instructor price and zero is blocked')
     const inspectLesson=admin.getByRole('button',{name:'테스트 제휴 학원 첫 수업 점검'})
     await inspectLesson.waitFor()
     await center.getByText('학원 목록 연결 정상',{exact:false}).waitFor()
@@ -626,7 +649,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.match(await openPreview.getAttribute('href'),/date=2030-06-17&time=15%3A00/)
     await admin.getByText('계약 기간 내 공개 일정 1건',{exact:false}).waitFor()
     await admin.screenshot({path:'test-results/first-lesson-ready.png',fullPage:true})
-    adminState.fail='instructor_availability'
+    adminState.fail = 'bookable_lesson_times'
     await inspectLesson.click()
     await admin.getByText('공개 정보나 일정을 불러오지 못했습니다.',{exact:false}).waitFor()
     assert.equal(await openPreview.count(),0)
@@ -695,18 +718,32 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await request.isDisabled(), true)
     assert.equal(await guest.getByPlaceholder('예: 서울 강남구 역삼동').inputValue(), '')
     await guest.getByLabel('시작 장소', { exact: true }).fill('보존할 장소')
+    guestState.changedPrice=103000
+    await request.click()
+    await guest.getByText('수업 조건이 바뀌어 접수하지 않았습니다.').waitFor()
+    assert.equal(await request.isDisabled(),true)
+    await guest.getByText(/변경 · .*103,000원/).waitFor()
+    await guest.getByText(/현재 환불 기준 · 변경된 환불 기준/).waitFor()
+    assert.equal(guestState.calls.filter(c=>c.name==='request_priced_lesson').length,1)
+    await guest.getByRole('button',{name:'변경된 조건 확인'}).click()
+    await guest.getByRole('region',{name:'수업 제공 학원'}).getByRole('heading').waitFor()
+    assert.equal(await guest.getByLabel('시작 장소', {exact:true}).inputValue(),'보존할 장소')
+    console.log('PASS changed offer prevents submission and preserves pickup until explicit acknowledgement')
     guestState.conflict = true
     await request.click()
     await guest.getByText('선택한 시간은 마감되었습니다.', { exact: false }).waitFor()
     assert.equal(await request.isDisabled(), true)
     assert.equal(await guest.getByLabel('시작 장소', { exact: true }).inputValue(), '보존할 장소')
+    const lastOffer=guestState.calls.filter(c=>c.name==='request_priced_lesson').at(-1).payload
+    assert.equal(lastOffer.p_expected_amount,103000)
+    assert.equal(lastOffer.p_expected_academy.refund_policy,'변경된 환불 기준')
     guestState.conflict = false
-    guestState.fail = 'create_booking_request'
+    guestState.fail = 'request_priced_lesson'
     await guest.goto(book)
     await request.click()
     await guest.getByText('접수 결과를 확인하지 못했습니다.', { exact: false }).waitFor()
     assert.equal(await request.isDisabled(), true)
-    assert.equal(guestState.calls.filter(c => c.name === 'create_booking_request').length, 2)
+    assert.equal(guestState.calls.filter(c => c.name === 'request_priced_lesson').length, 3)
     console.log('PASS stale time, closed date, retained input, expired draft, paused academy, conflict and uncertain response')
     guestState.fail = 'instructors'
     await guest.goto(origin)

@@ -8,7 +8,7 @@ import { SUPPORT_EMAIL, supportMailto } from '@/lib/support'
 
 export const metadata: Metadata = {
   title: '야 타 | 내 주변 운전 교관 찾기',
-  description: '면허 취득부터 장롱면허 연수까지, 나에게 맞는 운전 교관을 찾는 플랫폼',
+  description: '운전면허 보유자를 위한 제휴 학원 도로연수. 지역별 교관과 교육 차량, 요금, 일정을 비교하고 예약을 요청하세요.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

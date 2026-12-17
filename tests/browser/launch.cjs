@@ -97,7 +97,7 @@ async function newSession(role) {
     else if (rpc === 'is_admin') body = role === 'admin'
     else if (rpc === 'yata_get_my_credential') body = 'PRIVATE-TEST-CREDENTIAL'
     else if (rpc === 'yata_save_my_instructor') { savePayload = req.postDataJSON(); Object.assign(instructor, savePayload.profile_data); serviceRegions = instructor.area.split(', ').map(region_name => ({ instructor_id: teacherId, region_name })); body = null }
-    else if (rpc === 'create_booking_request') {
+    else if (rpc === 'request_priced_lesson') {
       bookingPayload = req.postDataJSON()
       const p = bookingPayload
       booking = { id: '33333333-3333-4333-8333-333333333333', learner_id: ids.learner, instructor_id: teacherId, lesson_type: p.p_lesson_type, lesson_date: p.p_lesson_date, start_time: p.p_start_time, duration_minutes: p.p_duration_minutes, pickup_text: p.p_pickup_text, amount: 90000, status: 'requested', created_at: testNow.toISOString(), instructor, reviews: [], lesson_logs: [] }
@@ -130,7 +130,8 @@ async function newSession(role) {
     else if (path.endsWith('/instructors')) {
       if (failMap) { status = 503; body = { message: 'fixture unavailable' } }
       else body = url.searchParams.has('id') || url.searchParams.has('user_id') ? instructor : [instructor]
-    } else if (path.endsWith('/instructor_availability')) {
+    } else if (rpc === 'bookable_lesson_times') body = slots
+    else if (path.endsWith('/instructor_availability')) {
       if (req.method() === 'POST') {
         slotPayload = req.postDataJSON()
         assert.ok(Array.isArray(slotPayload))
@@ -265,6 +266,9 @@ async function screenshot(page, name) {
   assert.equal(await learner.evaluate(() => sessionStorage.getItem('yata:locations:v1')), null)
   assert.equal(bookingPayload.p_start_time, '12:00')
   assert.equal(bookingPayload.p_duration_minutes, 120)
+  assert.equal(bookingPayload.p_expected_amount,90000)
+  assert.equal(bookingPayload.p_expected_vehicle,instructor.vehicle)
+  assert.equal(bookingPayload.p_expected_academy.refund_policy,'테스트 환불 안내')
   assert.equal(bookingPayload.p_pickup_text, '서울 강남구 역삼동')
   await learner.getByRole('button', { name: '변경 이력 보기' }).click()
   await learner.locator('.bookingHistoryContent strong').getByText('예약 요청', { exact: true }).waitFor()
