@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { authNext } from '@/lib/navigation'
+import { authNext, isSharedNext } from '@/lib/navigation'
 
 
 export default function AuthCallbackPage() {
@@ -38,7 +38,7 @@ export default function AuthCallbackPage() {
       if (profileError || adminError || !profile) throw profileError || adminError || new Error('PROFILE_REQUIRED')
       let destination = queryNext ?? metaNext ?? '/map'
       if (isAdmin) destination = queryNext ?? '/admin/bookings'
-      else if (profile.role === 'instructor' && !['/academy','/bookings','/logbook','/updates'].includes(queryNext ?? '')) {
+      else if (profile.role === 'instructor' && !isSharedNext(queryNext)) {
         const { data: instructor, error: instructorError } = await supabase.from('instructors').select('id').eq('user_id', data.session.user.id).maybeSingle()
         if (instructorError) throw instructorError
         destination = instructor ? '/dashboard/instructor' : '/instructor/register'

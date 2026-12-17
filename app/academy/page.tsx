@@ -7,6 +7,7 @@ import { CalendarDays, CarFront, ChevronLeft, ChevronRight, RefreshCw } from 'lu
 import { supabase } from '@/lib/supabase'
 import { koreaToday } from '@/lib/booking-time'
 import { formatCheckedAt } from '@/lib/bookings'
+import { usePageRefresh } from '@/lib/use-page-refresh'
 import {
   dayNames, dispatchError, duties, monday, moveDay, openLesson,
   type Lesson, type School, type Week,
@@ -61,14 +62,11 @@ function Desk({school, accessLost}:{school:School;accessLost:()=>void}) {
     setTeacher('')
     setScope('all')
     void refresh()
-    function sync() {
-      if(!writing.current && document.visibilityState==='visible') void refresh(true)
-    }
-    const timer=window.setInterval(sync,30000)
-    window.addEventListener('focus',sync)
-    document.addEventListener('visibilitychange',sync)
-    return ()=>{++serial.current;window.clearInterval(timer);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',sync)}
+    return () => { ++serial.current }
   },[refresh])
+  usePageRefresh(async () => {
+    if (!writing.current) await refresh(true)
+  }, busy || loading)
   const save:Save=async (action,params,success)=>{
     if(writing.current || !data || loading) return false
     writing.current=true

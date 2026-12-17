@@ -93,6 +93,14 @@ export default function AdminInstructorsPage() {
     {error && <p role="alert" className="bookingError">{error}</p>}
     {loading ? <p role="status">교관 심사 목록을 불러오는 중...</p> : <div style={{display:'grid',gap:16,marginTop:24}}>
       {!error && items.length === 0 && <div className="panel">등록된 교관이 없습니다.</div>}
+      {!error && published.length === 0 && <section className="scheduleNotice" aria-label="첫 교관 공개 안내">
+        <strong>현재 수강생에게 공개된 교관이 없습니다.</strong>
+        <p>학원 소속과 2시간 요금을 등록하고, 교관의 자격·보험·차량을 확인한 뒤 공개하세요. 교관이 활동지역과 시간을 등록하면 학원별로 첫 수업을 점검할 수 있습니다.</p>
+        <div>
+          <Link href="/admin/academies#academy-coaches" className="ghostBtn">학원 소속·요금 확인</Link>
+          <Link href="/academy" className="ghostBtn">학원 차량 확인</Link>
+        </div>
+      </section>}
       {published.length > 0 && <section className="panel" aria-label="공개 일정 점검">
         <div className="panelHead">
           <h2>공개 교관 {published.length}명</h2>
@@ -101,7 +109,7 @@ export default function AdminInstructorsPage() {
           </button>
         </div>
         <p>유효한 계약과 운행 차량이 있는 미래 일정을 집계합니다. 예약 확정에는 별도 배차가 필요합니다.</p>
-        {counts && <p role="status">일정 등록 {published.length - withoutTimes.length}명 · 일정 미등록 {withoutTimes.length}명 · {formatCheckedAt(checked)} 기준</p>}
+        {counts && <p role="status">예약 가능 {published.length - withoutTimes.length}명 · 공개 일정 없음 {withoutTimes.length}명 · {formatCheckedAt(checked)} 기준</p>}
         {scheduleError && <p role="alert">공개 일정을 확인하지 못했습니다. 다시 조회해주세요.</p>}
       </section>}
       {items.map(i => {
@@ -109,7 +117,7 @@ export default function AdminInstructorsPage() {
         return <section className="panel" key={i.id}>
           <div className="panelHead"><div><h3>{i.name}</h3><p>{i.area} · {i.vehicle}</p></div><strong>{i.active ? '공개 중' : ready ? '학원·요금 확인 필요' : '검토 필요'}</strong></div>
           {counts && i.active && <p className="scheduleCount">
-            {counts.has(i.id) ? '향후 공개 일정 ' + counts.get(i.id) + '개' : '향후 공개 일정 없음 · 교관에게 시간 등록을 요청해주세요.'}
+            {counts.has(i.id) ? '향후 공개 일정 ' + counts.get(i.id) + '개' : '향후 공개 일정 없음 · 교관의 가능 시간, 학원 계약 기간, 차량 배정과 이동 시간을 확인해주세요.'}
           </p>}
           <p>자격 등록: {i.licenses.length ? i.licenses.join(', ') : '없음'}<br/>전문 분야: {i.specialties.length ? i.specialties.join(', ') : '없음'}<br/>보조브레이크 등록: {i.dual_brake ? '예' : '아니오'}<br/>보험 운영 확인: {i.insurance_verified ? '완료' : '미확인'}</p>
           <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>

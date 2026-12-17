@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { termsVersion, privacyVersion } from '@/lib/notices'
-import { authNext } from '@/lib/navigation'
+import { authNext, isUpdatesNext } from '@/lib/navigation'
 
 type Role = 'learner' | 'instructor'
 
@@ -16,7 +16,7 @@ function SignupContent() {
   const next = authNext(searchParams.get('next'))
 
   const registering = next === '/instructor/register'
-  const updates = next === '/updates'
+  const updates = isUpdatesNext(next)
   const [role, setRole] = useState<Role | null>(registering ? 'instructor' : next ? 'learner' : null)
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')

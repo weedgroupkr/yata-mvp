@@ -9,11 +9,14 @@ export function useCoachFleet(checkedAt:number|null) {
   const [message,setMessage]=useState('')
   const [loading,setLoading]=useState(false)
   const generation=useRef(0)
-  useEffect(()=>{
+  function invalidate(){
     generation.current++
     setVehicles({})
     setMessage('')
     setLoading(false)
+  }
+  useEffect(()=>{
+    invalidate()
     return ()=>{generation.current++}
   },[checkedAt])
   async function check(){
@@ -33,5 +36,5 @@ export function useCoachFleet(checkedAt:number|null) {
       if(version===generation.current)setLoading(false)
     }
   }
-  return {vehicles,message,loading,check}
+  return {vehicles,message,loading,check,invalidate}
 }

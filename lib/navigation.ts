@@ -18,7 +18,7 @@ export function authNext(value: unknown): string | null {
   const params = new URLSearchParams()
   const allowed = url.pathname === '/book'
     ? ['instructor', 'purpose', 'date', 'time', 'draft']
-    : ['purpose', 'draft']
+    : url.pathname === '/updates' ? ['draft'] : ['purpose', 'draft']
   for (const key of allowed) {
     const item = url.searchParams.get(key)
     if (item && (key !== 'draft' || /^[0-9a-f]{32}$/.test(item))) params.set(key, item)
@@ -28,4 +28,12 @@ export function authNext(value: unknown): string | null {
   }
   if (url.pathname === '/book' && url.searchParams.get('location') === 'required') params.set('location', 'required')
   return url.pathname + (params.size ? '?' + params.toString() : '')
+}
+
+export function isUpdatesNext(next: string | null) {
+  return next === '/updates' || !!next?.startsWith('/updates?')
+}
+
+export function isSharedNext(next: string | null) {
+  return isUpdatesNext(next) || next === '/academy' || next === '/bookings' || next === '/logbook'
 }

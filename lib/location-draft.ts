@@ -1,6 +1,6 @@
 // A precise location stays in this tab until booking, logout or expiry.
 // A new tab or disabled storage must never put it back into a URL.
-type LocationDraft = { pickup: string; query: string; scope: string; expires: number }
+type LocationDraft = { pickup: string; query: string; scope: string; expires: number; purpose?: string }
 const key = 'yata:locations:v1'
 const lifetime = 30 * 60_000
 const memory = new Map<string, LocationDraft>()
@@ -28,10 +28,10 @@ function persist() {
   } catch { /* Memory only. */ }
 }
 
-export function saveLocation(scope: string, pickup: string, query = ''): string {
+export function saveLocation(scope: string, pickup: string, query = '', purpose?: string): string {
   loadActive()
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('')
-  memory.set(id, { scope, pickup, query, expires: Date.now() + lifetime })
+  memory.set(id, { scope, pickup, query, purpose, expires: Date.now() + lifetime })
   for (const old of Array.from(memory.keys()).slice(0, -12)) memory.delete(old)
   persist()
   return id

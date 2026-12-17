@@ -13,6 +13,37 @@ function load(path, extra = {}) {
 const { safeNext, authNext } = load('lib/navigation.ts')
 const { isFutureSlot, koreaToday, hasLessonEnded, bookableSlots, initialSelection, canRequest, missingRequirements } = load('lib/booking-time.ts')
 const { matchesServiceRegion } = load('lib/regions.ts')
+test('directory handoff keeps a district but drops a street, landmark, contact or name', () => {
+  const { directoryRegion } = load('lib/regions.ts')
+  assert.equal(directoryRegion('  성남시   분당구 '), '성남시 분당구')
+  assert.equal(directoryRegion('경기도 성남시 분당구 백현동 1'), '경기 성남시 분당구')
+  assert.equal(directoryRegion('강남구'), '강남구')
+  for(const value of ['서울', '교관 이름', '판교역', '강남대로 396', '010-0000-0000', '']) {
+    assert.equal(directoryRegion(value), '')
+  }
+})
+test('interest retains only province, district and standard lesson types', () => {
+  const { interestRegion, validDistrict } = load('lib/regions.ts')
+  const { interestTopic } = load('lib/data.ts')
+  assert.equal(interestRegion('  경기도 성남시   분당구 백현동 1'), '경기 성남시 분당구')
+  assert.equal(interestRegion('서울특별시 강남구 강남대로 396'), '서울 강남구')
+  assert.equal(interestRegion('부산광역시 중구 중앙동'), '부산 중구')
+  assert.equal(interestRegion('경기 광주시'), '경기 광주시')
+  for (const value of ['강남구', '경기 성남', '판교역', '강남대로 396', '서울', '']) {
+    assert.equal(interestRegion(value), '')
+  }
+  assert.equal(validDistrict('성남시 분당구 백현동'), false)
+  assert.equal(interestTopic('주차'), '주차')
+  assert.equal(interestTopic('주차 후 연락'), '')
+})
+test('updates return path allows only an opaque draft for every role', () => {
+  const { authNext, isSharedNext } = load('lib/navigation.ts')
+  const next = '/updates?draft=' + 'a'.repeat(32)
+  assert.equal(authNext(next + '&purpose=PRIVATE&pickup=PRIVATE&q=PRIVATE#PRIVATE'), next)
+  assert.equal(authNext('/updates?draft=invalid'), '/updates')
+  assert.equal(isSharedNext(next), true)
+  assert.equal(isSharedNext('/updates-other'), false)
+})
 test('booking return paths survive login without opening another origin', () => {
   assert.equal(safeNext('/book?instructor=abc&pickup=%EC%84%9C%EC%9A%B8'), '/book?instructor=abc&pickup=%EC%84%9C%EC%9A%B8')
   for (const value of [null, {}, 123, '//evil.test', '/\\evil.test', '/\n/evil.test', 'https://evil.test', 'javascript:alert(1)']) assert.equal(safeNext(value), null)
@@ -121,6 +152,12 @@ test('catalog follows stable ranges beyond 1000 slots and stops on errors and ab
   assert.equal(new Set(rows).size, 1001)
   assert.deepEqual(ranges, [[0, 499], [500, 999], [1000, 1499]])
   await assert.rejects(() => readPages(async () => ({ data: null, error: new Error('offline') }), ctl.signal), /offline/)
+  await assert.rejects(() => readPages(async () => ({ data: null, error: null }), ctl.signal), /CATALOG_UNAVAILABLE/)
+  const late = new AbortController()
+  await assert.rejects(() => readPages(async () => {
+    late.abort()
+    return { data: [], error: null }
+  }, late.signal), { name: 'AbortError' })
   ctl.abort()
   await assert.rejects(() => readPages(() => assert.fail('unexpected query'), ctl.signal), { name: 'AbortError' })
 })

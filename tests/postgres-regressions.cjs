@@ -18,6 +18,52 @@ const migrations = [
   '20260930132307_partner_academy_operations.sql',
   '20261214092113_verified_academy_and_assessment.sql',
 ]
+const dispatchTests = ['database-booking-completion.sql', 'database-academy-operations.sql', 'database-verified-lessons.sql', 'database-academy-dispatch.sql']
+
+function rollbackBatch(file) {
+  const batch = source('tests/' + file)
+  assert.match(batch, /^\s*BEGIN;/i)
+  assert.match(batch, /ROLLBACK;\s*$/i)
+  return "set yata.fixture = 'isolated';\n" + batch
+}
+
+function fixture() {
+  return ["set yata.fixture = 'isolated';", 'begin;', source('tests/postgres/fixture.sql'),
+    ...migrations.map(name => source('supabase/migrations/' + name)), 'commit;'].join('\n')
+}
+
+// Single-session SQL checks for developers without the Linux server binaries.
+// CI must still run the multi-process locking and backup/restore drills below.
+async function portableChecks(t) {
+  const { PGlite } = require('@electric-sql/pglite')
+  const db = new PGlite()
+  t.diagnostic('PGlite in memory · single session only · concurrency and backup/restore require native Linux PostgreSQL')
+  try {
+    await db.exec('set plpgsql.check_asserts=on;\n' + fixture())
+    await db.exec(source('supabase/releases/academy_dispatch.sql'))
+    await db.exec(source('tests/postgres/after-migrations.sql'))
+    const check = (file, stage = '') => t.test(file + stage, async () => {
+      await db.exec(rollbackBatch(file))
+      const result = await db.query('select (select count(*) from auth.users) + (select count(*) from public.bookings) as remaining')
+      assert.equal(Number(result.rows[0].remaining), 0, 'synthetic users and bookings must roll back')
+    })
+    for (const file of dispatchTests) await check(file)
+    await db.exec(source('supabase/releases/first_lesson.sql'))
+    await check('database-first-lesson.sql')
+    await db.exec(source('supabase/releases/lesson_rate_access.sql'))
+    await check('database-first-lesson.sql', ' after rate permission changes')
+    await db.exec(source('supabase/releases/lesson_calendar.sql'))
+    await check('database-calendar.sql')
+    await t.test('public booking, calendar and inbox RPCs are present in the read-only report', async () => {
+      const [, report] = await db.exec('begin read only;\n' + source('supabase/checks/yata-readonly.sql') + '\nrollback;')
+      for (const name of ['bookable_lesson_times', 'request_priced_lesson', 'desk_block', 'my_lesson_updates', 'set_lesson_interest', 'ops_overview']) {
+        assert.ok(report.rows.some(r => r.result === 'OK' && r.category === 'rpc' && r.target.startsWith(name + '(')), name)
+      }
+    })
+  } finally {
+    await db.close()
+  }
+}
 
 function binaries() {
   if (process.platform !== 'linux' || process.getuid() === 0) return
@@ -40,7 +86,7 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
   const bin = binaries()
   if (!bin) {
     if (process.env.GITHUB_ACTIONS === 'true') assert.fail('PostgreSQL server binaries missing on the Linux runner')
-    return t.skip('Requires local PostgreSQL 15+ server binaries on non-root Debian/Ubuntu')
+    return portableChecks(t)
   }
   const tmp = mkdtempSync('/tmp/yata-pg-')
   const cluster = join(tmp, 'db')
@@ -61,9 +107,7 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
     assert.equal(sql("select current_setting('listen_addresses')"), '')
     assert.equal(sql("select current_setting('plpgsql.check_asserts')"), 'on')
     t.diagnostic(sql('show server_version') + ' · private socket · 6 migrations + academy dispatch')
-    sql(["set yata.fixture = 'isolated';", 'begin;', source('tests/postgres/fixture.sql'),
-      ...migrations.map(name => source('supabase/migrations/' + name)),
-      'commit;'].join('\n'))
+    sql(fixture())
     const release = source('supabase/releases/academy_dispatch.sql')
     await t.test('failed dispatch installation leaves no tables, trigger or functions', () => {
       const interrupted = release.replace("notify pgrst, 'reload schema';", 'select 1/0;')
@@ -76,12 +120,9 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
     sql(release)
     sql("set yata.fixture = 'isolated';\n" + source('tests/postgres/after-migrations.sql'))
 
-    for (const file of ['database-booking-completion.sql', 'database-academy-operations.sql', 'database-verified-lessons.sql', 'database-academy-dispatch.sql']) {
+    for (const file of dispatchTests) {
       await t.test(file, () => {
-        const batch = source('tests/' + file)
-        assert.match(batch, /^\s*BEGIN;/i)
-        assert.match(batch, /ROLLBACK;\s*$/i)
-        sql("set yata.fixture = 'isolated';\n" + batch)
+        sql(rollbackBatch(file))
         assert.equal(sql('select count(*) from auth.users'), '0')
         assert.equal(sql('select count(*) from public.bookings'), '0')
       })
@@ -304,7 +345,7 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
         assert.ok(after.includes('OK|rpc|'+name+'('),name)
       }
       assert.equal(existing(),before)
-      sql("set yata.fixture = 'isolated';\n"+source('tests/database-first-lesson.sql'))
+      sql(rollbackBatch('database-first-lesson.sql'))
       assert.equal(existing(),before)
     })
     await t.test('rates require admin RPC even when a project had column-level grants', () => {
@@ -321,7 +362,7 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
       assert.equal(sql("select has_column_privilege('authenticated','public.instructors','intro','UPDATE')"),'t')
       assert.equal(sql("select has_column_privilege('authenticated','public.instructors','base_price_2h','SELECT')"),'t')
       assert.equal(sql("select has_column_privilege('authenticated','public.instructors','base_price_2h','INSERT,UPDATE')"),'f')
-      sql("set yata.fixture = 'isolated';\n"+source('tests/database-first-lesson.sql'))
+      sql(rollbackBatch('database-first-lesson.sql'))
       assert.equal(snapshot(),before)
     })
     await t.test('school calendar holds, external reservations, late alerts, requests and access boundaries', () => {
@@ -334,7 +375,7 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
       assert.equal(sql("select to_regclass('yata_private.lesson_calendar') is null"),'t')
       sql(file)
       assert.equal(snapshot(),before)
-      sql("set yata.fixture = 'isolated';\n"+source('tests/database-calendar.sql'))
+      sql(rollbackBatch('database-calendar.sql'))
       assert.equal(snapshot(),before)
       const checks=sql('begin read only;\n'+audit+';\nrollback;')
       for(const name of ['desk_block','release_desk_block','my_lesson_updates','set_lesson_interest','ops_overview','submit_privacy_request','review_privacy_request']){

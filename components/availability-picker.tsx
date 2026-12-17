@@ -20,7 +20,7 @@ export function AvailabilityPicker({ slots, bookings, busy, unavailable, onSave 
   const reason = (slot: LessonSlot) => {
     if (!isFutureSlot(slot)) return '지난 시간'
     if (bookings.some(b => ['requested', 'confirmed'].includes(b.status) && b.lesson_date === slot.lesson_date && minutes(b.start_time) < minutes(slot.start_time) + 120 && minutes(b.start_time) + b.duration_minutes > minutes(slot.start_time))) return '예약과 겹침'
-    if (slots.some(s => s.lesson_date === slot.lesson_date && s.start_time.slice(0, 5) === slot.start_time)) return '이미 공개 중'
+    if (slots.some(s => s.lesson_date === slot.lesson_date && s.start_time.slice(0, 5) === slot.start_time)) return '이미 등록됨'
     return ''
   }
   const ready = choices.filter(s => !reason(s))
@@ -40,7 +40,7 @@ export function AvailabilityPicker({ slots, bookings, busy, unavailable, onSave 
       <p>선택한 모든 날짜에 적용됩니다.</p>
       <div className="slotToolbar">{[['오전', ['09:00', '11:00']], ['오후', ['14:00', '16:00']], ['저녁', ['18:00', '20:00']]].map(([label, values]) => <button type="button" key={String(label)} onClick={() => { setNotice(''); setTimes(old => Array.from(new Set([...old, ...(values as string[])])).sort()) }}>{label} 시간 선택</button>)}<button type="button" onClick={() => setTimes([])}>시간 선택 해제</button></div>
       <div className="slotTimes">{times.map(time => <button type="button" key={time} aria-label={`${time} 시작`} aria-pressed={selectedTimes.includes(time)} onClick={() => { setNotice(''); setTimes(old => old.includes(time) ? old.filter(t => t !== time) : [...old, time].sort()) }}><strong>{time}</strong><small>~ {endTime(time)}</small></button>)}</div>
-      <p className="muted">서로 겹치는 시작 시간도 공개할 수 있지만, 예약이 들어오면 겹치는 시간은 예약할 수 없습니다.</p>
+      <p className="muted">서로 겹치는 시작 시간도 등록할 수 있지만, 예약이 들어오면 겹치는 시간은 예약할 수 없습니다.</p>
     </fieldset>
     <div className="slotPreview"><h4>3. 등록 전 확인 · 새로 열 시간 {ready.length}개</h4>
       {!choices.length ? <p>날짜와 시간을 선택하면 등록할 목록이 여기에 표시됩니다.</p> : <><p>{dates.length}일 × {selectedTimes.length}개 시간대{choices.length !== ready.length && ` · ${choices.length - ready.length}개 제외`}</p><ul>{choices.map(slot => <li key={`${slot.lesson_date}${slot.start_time}`}><span>{dateLabel(slot.lesson_date)} {slot.start_time} ~ {endTime(slot.start_time)}</span><strong>{reason(slot) || '등록 예정'}</strong></li>)}</ul></>}

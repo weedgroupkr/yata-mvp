@@ -15,7 +15,9 @@ test('admin handoff refuses invalid and unrelated Supabase destinations', async 
 })
 
 test('admin handoff accepts only the exact tested transaction and makes no authenticated calls', async t => {
-  const input = readFileSync(join(__dirname, '../supabase/releases/academy_dispatch.sql'),'utf8')
+  // Older Windows checkouts may still have CRLF before the new attributes apply.
+  // Only reconstruct the Git fixture here. The downloaded file must match exactly.
+  const input = readFileSync(join(__dirname, '../supabase/releases/academy_dispatch.sql'),'utf8').replace(/\r\n/g, '\n')
   const pin = createHash('sha256').update(input).digest('hex')
   assert.ok(readFileSync(join(__dirname,'../lib/academy-release.ts'),'utf8').includes(pin))
   assert.match(sourceText,/^https:\/\/raw\.githubusercontent\.com\/weedgroupkr\/yata-mvp\/[a-f0-9]{40}\/supabase\/releases\/academy_dispatch\.sql$/)
@@ -27,6 +29,8 @@ test('admin handoff accepts only the exact tested transaction and makes no authe
     return new Response(contents,{status:contents ? 200 : 404})
   })
   assert.equal(await readVerifiedRelease(signal),input)
+  contents = input.replace(/\n/g, '\r\n')
+  await assert.rejects(readVerifiedRelease(signal), /RELEASE_MISMATCH/)
   contents = input.slice(0,-1)
   await assert.rejects(readVerifiedRelease(signal), /RELEASE_MISMATCH/)
   contents = ''
