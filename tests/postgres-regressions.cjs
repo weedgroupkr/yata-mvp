@@ -290,6 +290,19 @@ test('YATA database contracts in disposable PostgreSQL', { timeout: 75000 }, asy
         run('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop'])
       }
     })
+    await t.test('first lesson upgrade is atomic and does not rewrite existing records', () => {
+      const file = source('supabase/releases/first_lesson.sql')
+      const existing = () => sql("select md5(coalesce(jsonb_agg(b order by b.id)::text,'')) from public.bookings b; select md5(coalesce(jsonb_agg(i order by i.id)::text,'')) from public.instructors i; select md5(coalesce(jsonb_agg(l order by l.id)::text,'')) from public.lesson_logs l")
+      const before = existing()
+      const failed = file.replace("notify pgrst, 'reload schema';", 'select 1/0;')
+      assert.notEqual(file, failed)
+      assert.throws(()=>sql(failed),/division by zero/)
+      assert.equal(sql("select to_regprocedure('public.bookable_lesson_times()') is null"),'t')
+      sql(file)
+      assert.equal(existing(),before)
+      sql("set yata.fixture = 'isolated';\n"+source('tests/database-first-lesson.sql'))
+      assert.equal(existing(),before)
+    })
   } finally {
     if (started) run('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop'])
     rmSync(tmp, { recursive: true, force: true })
