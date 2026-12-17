@@ -4,7 +4,9 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { CalendarDays, CheckCircle2, Clock3, MapPin } from 'lucide-react'
-import { AcademyInfo } from '@/components/academy-info'
+import { AcademyInfo, type Academy } from '@/components/academy-info'
+import { bookingDisclosureVersion } from '@/lib/notices'
+import { useAccount } from '@/components/navigation'
 import { BookingGuidance } from '@/components/booking-guidance'
 import { LocationLink } from '@/components/location-link'
 import { supabase } from '@/lib/supabase'
@@ -24,6 +26,8 @@ function Loading() {
 
 function BookContent() {
   const router = useRouter()
+  const {loggedIn} = useAccount()
+  const [acceptedOffer, setAcceptedOffer] = useState('')
   const sp = useSearchParams()
   const id = sp.get('instructor') || ''
   const [instructor, setInstructor] = useState<Instructor | null>(null)
@@ -38,6 +42,9 @@ function BookContent() {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [academyReady, setAcademyReady] = useState(false)
+  const [terms, setTerms] = useState<Academy | null>(null)
+  const [change, setChange] = useState<{previous:number; school:string; refund:string; vehicle:string} | null>(null)
+  const [checkingOffer, setCheckingOffer] = useState(false)
   const [retry, setRetry] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
   const [uncertain, setUncertain] = useState(false)
@@ -51,6 +58,11 @@ function BookContent() {
       setLoading(true)
       setError('')
       setAcademyReady(false)
+      setInstructor(null)
+      setTerms(null)
+      setAcceptedOffer('')
+      setChange(null)
+      setUncertain(false)
       if (!id) { setError('교관 정보가 없습니다. 교관을 다시 선택해주세요.'); return }
       const [result, available] = await Promise.all([
         supabase.from('instructors')
@@ -93,9 +105,12 @@ function BookContent() {
     return () => { controller.abort(); pending.current?.abort() }
   }, [id, sp, retry])
 
+  const offerKey = terms && instructor ? JSON.stringify([id,terms,instructor.name,instructor.vehicle,instructor.base_price_2h]) : ''
+  const agreed = !!offerKey && acceptedOffer === offerKey
+  useEffect(()=>{if (!loggedIn) setAcceptedOffer('')},[loggedIn])
   const dates = Array.from(new Set(slots.map(s => s.lesson_date)))
   const times = slots.filter(s => s.lesson_date === date).map(s => s.start_time)
-  const busy = saving || refreshing
+  const busy = saving || refreshing || checkingOffer
   const selected = !!date && !!time && times.includes(time)
 
   // Refreshing or losing a slot must never silently move a request to a different time.
@@ -126,8 +141,40 @@ function BookContent() {
     }
   }
 
+  async function updateOffer() {
+    if (!instructor || !terms || checkingOffer) return
+    const ctl = new AbortController()
+    pending.current = ctl
+    setCheckingOffer(true)
+    setError('')
+    try {
+      const [profile, school] = await Promise.all([
+        supabase.from('instructors').select('id,name,area,specialties,licenses,vehicle,base_price_2h,insurance_verified,dual_brake')
+          .eq('id',id).eq('active',true).abortSignal(ctl.signal).maybeSingle(),
+        supabase.rpc('get_booking_academy',{p_instructor_id:id,p_booking_id:null}).abortSignal(ctl.signal),
+      ])
+      if (ctl.signal.aborted) return
+      if (profile.error || school.error) throw Error()
+      if (!profile.data || !canRequest(profile.data) || school.data?.booking_allowed !== true) {
+        setAcademyReady(false)
+        setError('현재 예약을 받을 수 없습니다. 다른 교관을 선택해주세요.')
+        return
+      }
+      setAcceptedOffer('')
+      setChange({previous:instructor.base_price_2h,school:terms.name||'',refund:terms.refund_policy||'',vehicle:instructor.vehicle})
+      setInstructor(profile.data as Instructor) // Keep the selected time and pickup across review.
+      if (!profile.data.specialties?.includes(purpose)) setPurpose('')
+      setTerms(school.data)
+    } catch {
+      if (!ctl.signal.aborted) setError('변경된 조건을 불러오지 못했습니다. 다시 요청하면 조건을 재확인합니다.')
+    } finally {
+      if (pending.current === ctl) pending.current = null
+      setCheckingOffer(false)
+    }
+  }
+
   async function submit() {
-    if (!instructor || locked.current || busy || uncertain || !academyReady || !selected || !purpose) return
+    if (!instructor || !terms || change || locked.current || busy || uncertain || !academyReady || !selected || !purpose) return
     if (!pickup.trim()) { setError('시작 장소를 입력해주세요.'); return }
     if (!isFutureSlot({ lesson_date: date, start_time: time })) { await refreshSlots(true); return }
     locked.current = true
@@ -155,15 +202,26 @@ function BookContent() {
         navigating = true
         return
       }
+      if (!agreed) {
+        setError('예약 정보 제공에 동의해야 학원에 요청을 전달할 수 있습니다.')
+        return
+      }
       submitted = true
-      const result = await supabase.rpc('create_booking_request', {
+      const result = await supabase.rpc('request_priced_lesson', {
         p_instructor_id: id, p_lesson_type: purpose, p_lesson_date: date, p_start_time: time,
         p_duration_minutes: 120, p_pickup_text: pickup.trim(),
+        p_disclosure_version: bookingDisclosureVersion,
+        p_expected_amount: instructor.base_price_2h, p_expected_academy: terms, p_expected_vehicle: instructor.vehicle,
       })
       if (result.error) {
         const message = result.error.message || ''
-        if (/SLOT_CONFLICT|SLOT_UNAVAILABLE|PAST_DATE|PAST_TIME|INVALID_TIME/.test(message)) {
+        if (message.includes('OFFER_CHANGED')) {
+          await updateOffer()
+        } else if (/SLOT_CONFLICT|SLOT_UNAVAILABLE|PAST_DATE|PAST_TIME|INVALID_TIME/.test(message)) {
           await refreshSlots(true)
+        } else if (message.includes('DISCLOSURE_REQUIRED') || result.error.code==='PGRST202') {
+          setAcceptedOffer('')
+          setError('예약 안내가 변경되었습니다. 화면을 새로고침한 뒤 조건을 다시 확인해주세요.')
         } else if (message.includes('LEARNER_CONFLICT')) {
           setError('같은 시간대에 이미 다른 수업을 예약하셨습니다.')
         } else if (message.includes('ACADEMY_UNAVAILABLE')) {
@@ -201,7 +259,7 @@ function BookContent() {
       <p>가능한 일정과 시작 장소를 확인해주세요. 모든 시간은 한국시간 기준입니다.</p>
     </div>
     <ol className="reservationSteps" aria-label="예약 진행 단계">
-      <li>1 교관 선택</li><li aria-current="step">2 일정 확인·요청</li><li>3 교관 확인 후 확정</li>
+      <li>1 교관 선택</li><li aria-current="step">2 일정 확인·요청</li><li>3 배차·교관 확정</li>
     </ol>
     <div className="contentCard bookingSummary" style={{ marginTop: 22 }}>
       <div className="summaryRow"><span>교관</span><strong>{instructor.name} 교관</strong></div>
@@ -237,19 +295,38 @@ function BookContent() {
       </button>
       {error && <div role="alert" className="bookingError">{error}</div>}
       <div className="summaryTotal"><span>2시간 예상 금액</span><strong>{instructor.base_price_2h.toLocaleString('ko-KR')}원</strong></div>
-      <AcademyInfo instructorId={id} onReady={setAcademyReady}/>
+      <p className="helper">교육 차량 · {instructor.vehicle}</p>
+      {change && terms ? <section className="academyInfo" aria-label="변경된 예약 조건">
+        <strong role="alert">수업 조건이 바뀌어 접수하지 않았습니다.</strong>
+        <p>기존 · {change.school} · {change.vehicle} · {change.previous.toLocaleString('ko-KR')}원</p>
+        <p>변경 · {terms.name} · {instructor.vehicle} · {instructor.base_price_2h.toLocaleString('ko-KR')}원</p>
+        <p>{terms.address} · {terms.public_phone}</p>
+        {change.refund!==terms.refund_policy && <p className="academyPolicy">기존 환불 기준 · {change.refund}</p>}
+        <p className="academyPolicy">현재 환불 기준 · {terms.refund_policy}</p>
+        <button type="button" className="ghostBtn" disabled={busy} onClick={()=>setChange(null)}>변경된 조건 확인</button>
+      </section> : <AcademyInfo instructorId={id} onReady={setAcademyReady} onTerms={setTerms}/>}
       <BookingGuidance/>
       <div className="reservationRecap" aria-live="polite">
         <strong>요청할 일정을 확인해주세요</strong>
         <span>{date || '날짜 미선택'} · {time || '시간 미선택'} · 2시간</span>
         <span>{pickup.trim() || '시작 장소를 입력해주세요'}</span>
-        <small>교관의 확인 후 예약이 확정됩니다.</small>
+        <small>학원이 차량을 배정한 뒤 담당 교관이 예약을 확정합니다.</small>
       </div>
+      {loggedIn && terms && !change && <section className="academyInfo" aria-label="예약 정보 제공 안내">
+        <strong>{terms.name} · {instructor.name} 교관</strong>
+        <p>예약 식별정보, 연수 목적·일시, 희망 장소, 금액과 상태를 일정 확인, 배차, 교육 진행 및 취소·환불 처리에 제공합니다. 상세 장소는 담당 교관이 확인합니다.</p>
+        <p>관련 업무와 분쟁 처리 목적 달성 후 파기하며 법령상 보존 의무가 있으면 해당 기간만 보관합니다. 거부해도 검색할 수 있으나 이 예약은 요청할 수 없습니다.</p>
+        <label style={{display:'flex',alignItems:'center',gap:10,cursor:'pointer'}}>
+          <input type="checkbox" checked={agreed} disabled={busy || uncertain}
+            style={{width:20,height:20,margin:0,flexShrink:0}} onChange={e=>setAcceptedOffer(e.target.checked?offerKey:'')}/>
+          예약 정보 제공에 동의합니다 (필수)
+        </label>
+      </section>}
       {uncertain && <div role="alert" className="bookingError">
         접수 결과를 확인하지 못했습니다. 중복 요청을 피하려면 <Link className="textLink" href="/bookings">내 예약에서 접수 여부를 확인해주세요.</Link>
       </div>}
       <button type="button" className="primaryBtn full" onClick={submit}
-        disabled={busy || uncertain || !selected || !purpose || !academyReady || !pickup.trim()}>
+        disabled={busy || (loggedIn && !agreed) || !!change || !terms || uncertain || !selected || !purpose || !academyReady || !pickup.trim()}>
         <CheckCircle2 size={18}/>{saving ? '예약 가능 여부 최종 확인 중...' : '예약 요청하기'}
       </button>
       <p className="helper">예약 요청만 접수되며 결제는 진행되지 않습니다. 확정 상태는 내 예약에서 확인해주세요.</p>

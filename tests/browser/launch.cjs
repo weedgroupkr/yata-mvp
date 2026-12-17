@@ -95,9 +95,8 @@ async function newSession(role) {
     else if (rpc === 'get_booking_academy') body = !linked ? null : { name: '테스트 수업 제공 학원', address: '서울 강남구', public_phone: '02-000-0000', refund_policy: '테스트 환불 안내', booking_allowed: true, snapshot: !!req.postDataJSON().p_booking_id }
     else if (rpc === 'dispatch_for_coach') body = role === 'instructor' && booking ? [{ id:booking.id, vehicle:'연수 1호', model:'테스트 차량' }] : []
     else if (rpc === 'is_admin') body = role === 'admin'
-    else if (rpc === 'yata_get_my_credential') body = 'PRIVATE-TEST-CREDENTIAL'
-    else if (rpc === 'yata_save_my_instructor') { savePayload = req.postDataJSON(); Object.assign(instructor, savePayload.profile_data); serviceRegions = instructor.area.split(', ').map(region_name => ({ instructor_id: teacherId, region_name })); body = null }
-    else if (rpc === 'create_booking_request') {
+    else if (rpc === 'save_teaching_profile') { savePayload = req.postDataJSON(); Object.assign(instructor, savePayload.profile_data); serviceRegions = instructor.area.split(', ').map(region_name => ({ instructor_id: teacherId, region_name })); body = null }
+    else if (rpc === 'request_priced_lesson') {
       bookingPayload = req.postDataJSON()
       const p = bookingPayload
       booking = { id: '33333333-3333-4333-8333-333333333333', learner_id: ids.learner, instructor_id: teacherId, lesson_type: p.p_lesson_type, lesson_date: p.p_lesson_date, start_time: p.p_start_time, duration_minutes: p.p_duration_minutes, pickup_text: p.p_pickup_text, amount: 90000, status: 'requested', created_at: testNow.toISOString(), instructor, reviews: [], lesson_logs: [] }
@@ -130,7 +129,8 @@ async function newSession(role) {
     else if (path.endsWith('/instructors')) {
       if (failMap) { status = 503; body = { message: 'fixture unavailable' } }
       else body = url.searchParams.has('id') || url.searchParams.has('user_id') ? instructor : [instructor]
-    } else if (path.endsWith('/instructor_availability')) {
+    } else if (rpc === 'bookable_lesson_times') body = slots
+    else if (path.endsWith('/instructor_availability')) {
       if (req.method() === 'POST') {
         slotPayload = req.postDataJSON()
         assert.ok(Array.isArray(slotPayload))
@@ -259,12 +259,21 @@ async function screenshot(page, name) {
   await learner.waitForURL('**/book?*')
   await learner.getByRole('button', { name: '예약 요청하기' }).waitFor()
   assert.equal(await learner.getByLabel('가능 시간').inputValue(), '12:00')
+  await learner.getByText('학원이 차량을 배정한 뒤 담당 교관이 예약을 확정합니다.', {exact:true}).waitFor()
+  const share = learner.getByRole('checkbox',{name:/예약 정보 제공에 동의/})
+  await share.waitFor()
+  assert.equal(await learner.getByRole('button',{name:'예약 요청하기'}).isDisabled(),true)
+  await share.check()
   await learner.getByRole('button', { name: '예약 요청하기' }).click()
   await learner.waitForURL('**/bookings?created=1')
   await learner.locator('.bookingRow .status').getByText('예약 요청', { exact: true }).waitFor()
   assert.equal(await learner.evaluate(() => sessionStorage.getItem('yata:locations:v1')), null)
   assert.equal(bookingPayload.p_start_time, '12:00')
   assert.equal(bookingPayload.p_duration_minutes, 120)
+  assert.equal(bookingPayload.p_disclosure_version,'2026-12-17')
+  assert.equal(bookingPayload.p_expected_amount,90000)
+  assert.equal(bookingPayload.p_expected_vehicle,instructor.vehicle)
+  assert.equal(bookingPayload.p_expected_academy.refund_policy,'테스트 환불 안내')
   assert.equal(bookingPayload.p_pickup_text, '서울 강남구 역삼동')
   await learner.getByRole('button', { name: '변경 이력 보기' }).click()
   await learner.locator('.bookingHistoryContent strong').getByText('예약 요청', { exact: true }).waitFor()
@@ -273,7 +282,7 @@ async function screenshot(page, name) {
   const teacher = await newSession('instructor')
   await login(teacher, 'instructor')
   await teacher.getByRole('heading', { name: '테스트 교관 교관 대시보드' }).waitFor()
-  assert.equal(await teacher.locator('.dashStats > div').filter({ hasText: '공개 가능시간' }).locator('b').innerText(), '2')
+  assert.equal(await teacher.locator('.dashStats > div').filter({ hasText: '등록한 시간' }).locator('b').innerText(), '2')
   assert.equal(await teacher.locator('.availabilitySlot').count(), 2)
   assert.equal(await teacher.getByRole('navigation', { name: '모바일 메뉴' }).getByRole('link', { name: '교관센터' }).getAttribute('aria-current'), 'page')
   await teacher.getByRole('navigation', { name: '교관센터 바로가기' }).getByRole('link', { name: '예약 관리', exact: false }).click()
@@ -395,6 +404,14 @@ async function screenshot(page, name) {
   await teacher.evaluate(() => window.dispatchEvent(new Event('focus')))
   await teacher.getByRole('button', { name: '수업 완료', exact: true }).click()
   await teacher.waitForURL('**/dashboard/instructor/logbook/*')
+  const teaching = teacher.getByLabel('실제 교육시간 (분)', { exact: true })
+  await teaching.waitFor()
+  assert.equal(await teaching.inputValue(), '100')
+  await teaching.fill('121')
+  await teacher.getByRole('button', { name: 'Logbook 저장', exact: true }).click()
+  await teacher.getByText(/예약 시간 이내의 정수/).waitFor()
+  assert.equal(log, null)
+  await teaching.fill('100')
   await teacher.locator('.skillChoices select').first().waitFor()
   assert.deepEqual(await teacher.locator('.skillChoices select').evaluateAll(list => list.map(s => s.value)), Array(6).fill(''))
   await teacher.getByLabel('주차', { exact: true }).selectOption('70')
@@ -412,6 +429,9 @@ async function screenshot(page, name) {
   await learner.locator('.bookingRow .status').getByText('수업 완료', { exact: true }).waitFor()
   await learner.getByRole('link', { name: 'Logbook 보기' }).click()
   await learner.getByText('다음에는 평행주차 연습', { exact: true }).waitFor()
+  assert.equal(log.minutes, 100)
+  await learner.getByText('1시간 40분', {exact:true}).first().waitFor()
+  console.log('PASS 120-minute booking keeps its duration while actual teaching and learner totals use 100 minutes')
   assert.deepEqual(log.skills, [{ skill_key: 'parking', score: 70 }])
   await learner.getByText('미평가', { exact: true }).first().waitFor()
   await screenshot(learner, '03-learner-logbook-mobile')
@@ -472,13 +492,14 @@ async function screenshot(page, name) {
   console.log('PASS admin mail drafts, stale-state handling, manual contact records and non-admin denial')
   await teacher.goto(origin + '/dashboard/instructor/profile')
   await teacher.getByRole('button', { name: '변경사항 저장' }).waitFor()
-  assert.equal(await teacher.getByPlaceholder('자격증 또는 관련 등록번호').inputValue(), 'PRIVATE-TEST-CREDENTIAL')
+  assert.equal(await teacher.getByPlaceholder('자격증 또는 관련 등록번호').count(), 0)
+  await teacher.getByText(/운전면허번호, 자격증 번호나/).waitFor()
   assert.equal(await teacher.getByLabel('운전연수 관련 보험 확인 (운영자 검토 후 반영)').isDisabled(), true)
   await teacher.getByRole('button', { name: '변경사항 저장' }).click()
   await teacher.getByText('교관 프로필이 저장되었습니다.', { exact: false }).waitFor()
-  assert.equal(savePayload.private_license_number, 'PRIVATE-TEST-CREDENTIAL')
+  assert.equal('private_license_number' in savePayload, false)
   assert.equal('insurance_verified' in savePayload.profile_data, false)
-  console.log('PASS private credential editing preserves operator-only insurance verification')
+  console.log('PASS instructor edits omit private credential numbers and preserve insurance verification')
   await teacher.getByLabel('활동지역 검색어').fill('판교역')
   await teacher.getByRole('button', { name: '지역 찾기', exact: true }).click()
   await teacher.getByRole('list', { name: '활동지역 검색 결과' }).getByRole('button').click()

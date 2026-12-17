@@ -11,7 +11,7 @@ import { usePageRefresh } from '@/lib/use-page-refresh'
 import { formatCheckedAt } from '@/lib/bookings'
 import { BookingHistory } from '@/components/booking-history'
 const statusHelp = {
-  requested: '교관 확인을 기다리고 있습니다. 예약 확정 전에는 수업이 확정된 것이 아닙니다.',
+  requested: '아직 예약 요청 단계입니다. 학원이 차량을 배정한 뒤 담당 교관이 확정합니다.',
   confirmed: '일정이 확정되었습니다. 결제 전 교육 제공 학원과 최종 금액·취소 조건을 확인해주세요.',
   completed: '완료된 수업의 기록과 후기를 확인할 수 있습니다.',
   cancelled: '예약이 취소되었습니다. 이미 결제했다면 결제한 학원에 환불 절차를 확인해주세요.',
@@ -157,11 +157,7 @@ function BookingsContent() {
         router.replace('/login?next=%2Fbookings')
         return
       }
-      const { data: p } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-      if (p?.role === 'instructor') {
-        router.replace('/dashboard/instructor')
-        return
-      }
+      // A former learner still owns their earlier bookings after registering as a coach.
       const { data, error } = await supabase
         .from('bookings')
         .select(

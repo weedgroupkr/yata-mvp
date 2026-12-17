@@ -100,7 +100,7 @@ export default function AdminInstructorsPage() {
             {checking ? '조회 중...' : '공개 일정 확인'}
           </button>
         </div>
-        <p>앞으로 등록된 시작 시간을 집계합니다. 실제 예약 가능 여부는 학원 운영 상태와 예약 중복 여부에 따라 달라집니다.</p>
+        <p>유효한 계약과 운행 차량이 있는 미래 일정을 집계합니다. 예약 확정에는 별도 배차가 필요합니다.</p>
         {counts && <p role="status">일정 등록 {published.length - withoutTimes.length}명 · 일정 미등록 {withoutTimes.length}명 · {formatCheckedAt(checked)} 기준</p>}
         {scheduleError && <p role="alert">공개 일정을 확인하지 못했습니다. 다시 조회해주세요.</p>}
       </section>}

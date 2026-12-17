@@ -1,0 +1,13 @@
+.main { max-width:800px; margin:auto; color:#1f3034; overflow-wrap:anywhere; word-break:keep-all; }
+.main header span { font-weight:700; color:#a6350b; font-size:14px; }
+.main h1 { margin:12px 0; font-size:clamp(28px,5vw,42px); letter-spacing:-.04em; }
+.main header p { color:#526262; font-size:14px; }
+.main nav { display:flex; gap:10px 22px; flex-wrap:wrap; padding:18px 0; margin:20px 0; border-block:1px solid #d6dfdf; font-weight:700; }
+.main a { color:#963410; text-decoration:underline; text-underline-offset:4px; }
+.main nav a[aria-current] { color:#233; text-decoration:none; }
+.main article { font-size:16px; line-height:1.82; }
+.main article h2 { font-size:21px; line-height:1.4; margin:32px 0 10px; letter-spacing:-.025em; }
+.main p { margin:8px 0; }
+.main ul { margin:10px 0; padding-left:20px; }
+.main li { margin:7px 0; }
+.main footer { padding:22px; margin:30px 0 16px; background:#f5f7f6; border-radius:16px; font-size:15px; line-height:1.75; }

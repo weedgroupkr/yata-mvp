@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import { termsVersion, privacyVersion } from '@/lib/notices'
 import { authNext } from '@/lib/navigation'
 
 type Role = 'learner' | 'instructor'
@@ -22,6 +23,7 @@ function SignupContent() {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [agreed, setAgreed] = useState(false)
+  const [readPrivacy, setReadPrivacy] = useState(false)
 
   async function handleSignup(event: React.FormEvent) {
     event.preventDefault()
@@ -32,8 +34,8 @@ function SignupContent() {
       setMessage('소비자 또는 교관 중 하나를 선택해주세요.')
       return
     }
-    if (!agreed) {
-      setMessage('이용약관과 개인정보처리방침에 동의해주세요.')
+    if (!agreed || !readPrivacy) {
+      setMessage('이용약관 동의와 개인정보처리방침 확인이 필요합니다.')
       return
     }
 
@@ -43,7 +45,7 @@ function SignupContent() {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { display_name: displayName.trim(), role, ...(role === 'learner' && next ? { post_auth_next: next } : {}) }, emailRedirectTo: `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ''}` },
+      options: { data: { display_name: displayName.trim(), role, terms_accepted: termsVersion, privacy_read: privacyVersion, ...(role === 'learner' && next ? { post_auth_next: next } : {}) }, emailRedirectTo: `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ''}` },
     })
 
     if (error) {
@@ -155,11 +157,18 @@ function SignupContent() {
               style={{ width: 18 }}
             />
             <span>
-              <Link href="/terms" target="_blank">이용약관</Link> 및{' '}
-              <Link href="/privacy" target="_blank">개인정보처리방침</Link>에 동의합니다.
+              <Link href="/terms" target="_blank">이용약관</Link>에 동의합니다. (필수)
             </span>
           </label>
-          <button className="primaryBtn full" disabled={loading || !role || !agreed}>
+          <label style={{ display:'flex', gap:10, alignItems:'flex-start' }}>
+            <input type="checkbox" required checked={readPrivacy} onChange={e=>setReadPrivacy(e.target.checked)}
+              style={{width:18,height:18,flexShrink:0}}/>
+            <span>
+              <Link href="/privacy" target="_blank">개인정보처리방침</Link>을 확인했습니다. (필수)
+            </span>
+          </label>
+          <p className="helper">계정과 개인 연수 기록은 탈퇴까지 보관합니다. 예약·문의 정보는 처리 목적을 달성하면 파기합니다. 법령상 보존 대상은 정해진 기간만 별도로 보관합니다. 학원에 정보를 제공할 때는 예약 단계에서 따로 동의를 받습니다.</p>
+          <button className="primaryBtn full" disabled={loading || !role || !agreed || !readPrivacy}>
             {loading
               ? '가입 중...'
               : role === 'instructor'

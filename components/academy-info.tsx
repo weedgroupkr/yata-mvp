@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-type Academy = {
+export type Academy = {
   name?: string
   address?: string
   public_phone?: string
@@ -13,10 +13,12 @@ export function AcademyInfo({
   instructorId,
   bookingId,
   onReady,
+  onTerms,
 }: {
   instructorId?: string
   bookingId?: string
   onReady?: (ready: boolean) => void
+  onTerms?: (terms: Academy | null) => void
 }) {
   const [data, setData] = useState<Academy | null>(null),
     [loading, setLoading] = useState(true),
@@ -27,6 +29,7 @@ export function AcademyInfo({
     setLoading(true)
     setError(false)
     onReady?.(false)
+    onTerms?.(null)
     void (async () => {
       try {
         const { data, error } = await supabase.rpc('get_booking_academy', {
@@ -36,6 +39,7 @@ export function AcademyInfo({
         if (!active) return
         if (error) throw error
         setData(data)
+        onTerms?.(data?.booking_allowed === true ? data : null)
         onReady?.(data?.booking_allowed === true)
       } catch {
         if (active) {
@@ -49,7 +53,7 @@ export function AcademyInfo({
     return () => {
       active = false
     }
-  }, [instructorId, bookingId, onReady, retry])
+  }, [instructorId, bookingId, onReady, onTerms, retry])
   return (
     <section className="academyInfo" aria-label="수업 제공 학원">
       <strong>{bookingId ? '예약 당시 수업 제공 학원' : '수업 제공 학원'}</strong>
