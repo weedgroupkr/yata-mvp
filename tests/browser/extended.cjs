@@ -25,6 +25,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       const req = route.request(), url = new URL(req.url()), path = url.pathname, method = req.method()
       const name = path.split('/').pop(), payload = method === 'GET' || method === 'DELETE' ? null : req.postDataJSON()
       state.calls.push({ name, method, payload })
+      if (name === 'instructors' && state.holdDirectory) await state.holdDirectory
       let status = 200, body = null
       if (state.fail === name) { status = 503; body = { message: name === 'instructor_availability' ? 'SLOT_CONFLICT' : 'fixture failure' } }
       else if (name==='request_priced_lesson' && state.changedPrice) {
@@ -227,12 +228,25 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(guestState.calls.slice(beforeDemo).filter(x=>x.name.startsWith('dispatch_')||x.method!=='GET').length,0)
     console.log('PASS public dispatch practice without a session, data access or mutations')
     guestState.directory = []
+    let releaseDirectory
+    guestState.holdDirectory = new Promise(resolve => { releaseDirectory = resolve })
     await guest.goto(origin)
+    const heroSearch = guest.getByRole('button',{name:'교관 찾기',exact:true})
+    await heroSearch.waitFor()
+    const pendingPosition = await heroSearch.boundingBox()
+    releaseDirectory()
+    guestState.holdDirectory = null
     await guest.getByRole('link', { name: '원하는 지역과 일정 문의하기', exact: false }).waitFor()
+    assert.ok(Math.abs((await heroSearch.boundingBox()).y - pendingPosition.y) < 1)
+    assert.ok(await guest.locator('main img').first().evaluate(el => el.complete && el.naturalWidth > 0 && el.srcset.length > 0))
+    assert.equal(await guest.getByRole('link',{name:'지역 알림 신청'}).count(),1)
     await guest.screenshot({ path: 'test-results/13-opening-mobile.png', fullPage: true })
+    const beforeEmptyMap = guestState.calls.length
     await guest.getByLabel('연수 지역', { exact: true }).fill('강남역')
     await guest.getByRole('link', { name: '주차', exact: true }).click()
     await guest.getByRole('heading', { name: '첫 연수 일정을 준비하고 있어요' }).waitFor()
+    assert.equal(guestState.calls.slice(beforeEmptyMap).filter(c => ['instructor_service_regions','bookable_lesson_times'].includes(c.name)).length,0)
+    console.log('PASS stable mobile search, responsive hero and no coverage or schedule reads for an empty map')
     assert.equal(await guest.getByRole('link', { name: '일정 문의하기', exact: true }).getAttribute('href'), '/support#schedule')
     await guest.getByRole('button', { name: '검색 조건 초기화' }).click()
     await guest.waitForURL(origin + '/map')
@@ -242,7 +256,31 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await guest.getByLabel('연수 목적').inputValue(), '')
     await guest.goto(origin + '/instructors')
     await guest.getByRole('link', { name: '일정 문의하기', exact: true }).waitFor()
+    assert.equal(await guest.getByLabel('교관 정렬').count(),0)
+    await guest.goto(origin)
+    await guest.getByLabel('연수 지역',{exact:true}).fill('서울 강남구 강남대로 396')
+    await guest.getByLabel('교육 목적',{exact:true}).selectOption('주차')
+    await guest.getByRole('link',{name:'지역 알림 신청'}).click()
+    await guest.getByText('선택한 조건 · 서울 강남구 · 주차').waitFor()
+    assert.doesNotMatch(decodeURIComponent(guest.url()),/강남|주차|396/)
+    assert.doesNotMatch(await guest.locator('main').innerText(),/강남대로|396/)
+    assert.equal(guestState.calls.some(c=>c.name==='set_lesson_interest'),false)
+    console.log('PASS direct home interest preview retains only the district and topic and never submits')
     guestState.directory = null
+    await guest.goto(origin + '/map?purpose='+encodeURIComponent('주차'))
+    await guest.getByRole('button',{name:'강남구',exact:true}).click()
+    await guest.locator('.yataMapSelected').getByText('서울 강남구',{exact:true}).waitFor()
+    await guest.getByRole('link',{name:'목록으로 보기'}).click()
+    await guest.locator('.instructorCard').waitFor()
+    assert.equal(await guest.getByLabel('교관 검색어').inputValue(),'서울 강남구')
+    assert.equal(await guest.getByRole('button',{name:'주차',exact:true}).getAttribute('aria-pressed'),'true')
+    assert.match(new URL(guest.url()).search,/^\?draft=[a-f0-9]{32}$/)
+    await guest.getByRole('link',{name:'지도에서 교관 찾기'}).click()
+    await guest.locator('.yataMapCard').waitFor()
+    assert.equal(await guest.getByLabel('연수 목적').inputValue(),'주차')
+    assert.equal(await guest.getByLabel('연수 지역 검색').inputValue(),'서울 강남구')
+    assert.doesNotMatch(decodeURIComponent(guest.url()),/강남/)
+    console.log('PASS map and directory switch keeps district and topic without putting the district in the address bar')
     console.log('PASS first-visit schedule and partner inquiries, reset after reload, sign-in before instructor form')
     const { page: applicant, state: application } = await session()
     application.directory = []
@@ -456,6 +494,18 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.goto(origin)
     await guest.locator('.instructorCard').getByText('상세에서 일정 다시 확인', { exact: false }).waitFor()
     assert.match(await guest.locator('.instructorCard').innerText(), /90,000원/)
+    await guest.goto(origin+'/instructors')
+    const retryDirectory = guest.getByRole('button',{name:'다시 확인',exact:true})
+    await retryDirectory.waitFor()
+    await guest.getByLabel('교관 검색어').fill('강남구')
+    const beforeScheduleRetry = guestState.calls.length
+    guestState.fail = ''
+    await retryDirectory.click()
+    await guest.locator('.instructorCard').getByText(/가장 빠른 일정/).waitFor()
+    assert.equal(await guest.getByLabel('교관 검색어').inputValue(),'강남구')
+    assert.equal(guestState.calls.slice(beforeScheduleRetry).filter(c=>c.name==='instructors').length,0)
+    guestState.fail = 'bookable_lesson_times'
+    console.log('PASS schedule-only retry in the directory keeps search and avoids new profile calls')
     await guest.goto(origin + '/map?date=2030-06-17&available=1')
     await guest.getByRole('alert').filter({hasText:'공개 일정을 불러오지 못했습니다.'}).waitFor()
     assert.equal(await guest.getByText(/공개된 일정이 없습니다/).count(),0)

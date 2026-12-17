@@ -25,7 +25,7 @@ export function InstructorCard({ instructor, schedules, purpose, fromList }: {
   if (purpose) params.set('purpose', purpose)
   const href = '/instructors/' + instructor.id + (params.size ? '?' + params.toString() : '')
   return (
-    <Link href={href} className={'instructorCard ' + styles.card}>
+    <Link prefetch={false} href={href} className={'instructorCard ' + styles.card}>
       <div className={styles.head}>
         <div className={styles.initial} aria-hidden="true">{instructor.name?.charAt(0) || '야'}</div>
         <div>

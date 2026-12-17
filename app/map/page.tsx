@@ -7,6 +7,7 @@ import { EmptyLessons, InterestLink } from '@/components/empty-lessons'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { LocateFixed, MapPin, Search, ShieldCheck } from 'lucide-react'
 import { LocationLink } from '@/components/location-link'
+import { DirectoryLink } from '@/components/directory-link'
 import { supabase } from '@/lib/supabase'
 import { lessonTypes, matchingSpecialties } from '@/lib/data'
 import { canRequest, isFutureSlot, formatLessonDay } from '@/lib/booking-time'
@@ -39,7 +40,8 @@ function MapContent() {
   const [dataError, setDataError] = useState('')
   const [retry, setRetry] = useState(0)
   const [instructors, setInstructors] = useState<Instructor[]>([])
-  const { slots: availability, status, retry: retrySchedule } = usePublicSchedule()
+  const scheduleTarget = useMemo(() => instructors.some(canRequest) ? undefined : null, [instructors])
+  const { slots: availability, status, retry: retrySchedule } = usePublicSchedule(scheduleTarget)
   const [regions, setRegions] = useState<ServiceRegion[]>([])
   const [query, setQuery] = useState(initialQ)
   const typed = useRef(false)
@@ -61,19 +63,32 @@ function MapContent() {
     const signal = controller.signal
     setDataError('')
     setDataLoading(true)
-    void Promise.all([
-      readPages<Instructor>((from, to) => supabase.from('instructors')
+    setInstructors([])
+    setRegions([])
+    const deadline = window.setTimeout(() => {
+      controller.abort()
+      setDataError('교관 정보 확인이 지연되고 있습니다. 다시 시도해주세요.')
+      setDataLoading(false)
+    }, 15_000)
+    async function load() {
+      const people = await readPages<Instructor>((from, to) => supabase.from('instructors')
         .select('id,name,area,specialties,vehicle,rating,reviews,lessons,base_price_2h,insurance_verified,dual_brake,licenses')
         .eq('active', true).order('rating', { ascending: false }).order('id')
-        .range(from, to).abortSignal(signal), signal),
-      fetchRegions(signal),
-    ]).then(([people, coverage]) => {
+        .range(from, to).abortSignal(signal), signal)
       if (signal.aborted) return
-      setInstructors(people); setRegions(coverage); setNow(Date.now())
-    }).catch(() => {
+      // Start times and coverage in parallel, and skip both for an empty catalog.
+      setInstructors(people)
+      if (!people.length) return
+      const coverage = await fetchRegions(signal, people.length <= 40 ? people.map(i => i.id) : undefined)
+      if (!signal.aborted) { setRegions(coverage); setNow(Date.now()) }
+    }
+    void load().catch(() => {
       if (!signal.aborted) setDataError('교관 정보를 불러오지 못했습니다. 연결을 확인하고 다시 시도해주세요.')
-    }).finally(() => { if (!signal.aborted) setDataLoading(false) })
-    return () => controller.abort()
+    }).finally(() => {
+      window.clearTimeout(deadline)
+      if (!signal.aborted) setDataLoading(false)
+    })
+    return () => { window.clearTimeout(deadline); controller.abort() }
   }, [retry])
 
   useEffect(() => {
@@ -262,7 +277,7 @@ function MapContent() {
       src={'https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + KAKAO_KEY + '&autoload=false&libraries=services'}
       strategy="afterInteractive" onReady={() => setSdkReady(true)} onError={() => setMapState('error')}/>}
     <div className="pageTitle mapTitle"><h1>내 주변 교관 찾기</h1>
-      <Link href="/instructors" className="catalogMapLink">목록으로 보기</Link>
+      <DirectoryLink address={address || query} purpose={purpose} className="catalogMapLink">목록으로 보기</DirectoryLink>
     </div>
     <form className="yataMapSearch" onSubmit={e => { e.preventDefault(); runSearch(query.trim()) }}>
       <Search size={19}/>
@@ -274,12 +289,12 @@ function MapContent() {
       </select>
       <button type="submit" className="primaryBtn" disabled={mapState === 'loading' || searching}>{searching ? '검색 중' : '지역 검색'}</button>
     </form>
-    {local && <div role="status" className="bookingError">지도를 불러오지 못했습니다. 지역 이름으로 교관을 검색할 수 있습니다. 역이나 건물 대신 시·군·구 또는 동을 입력해주세요.</div>}
+    {local && <div role="status" className="mapFallback">지도를 불러오지 못했습니다. 시·군·구 또는 동 이름으로 검색할 수 있어요.</div>}
     <div className="regionSuggestions" aria-label="빠른 지역 검색">
       <span>지역 바로 찾기</span>
       {['강남구', '분당구', local ? '백현동' : '판교역'].map(region => <button key={region} type="button" disabled={mapState === 'loading'}
         onClick={() => { setQuery(region); runSearch(region) }}>{region}</button>)}
-      <a className="mobileResultsJump" href="#instructor-results">교관 목록 보기 ↓</a>
+      {!local && <a className="mobileResultsJump" href="#instructor-results">교관 목록 보기 ↓</a>}
     </div>
     <div className={'yataMapLayout' + (local ? ' listOnly' : '')}>
       <section className="yataMapResults" id="instructor-results" aria-label="교관 검색 결과">
@@ -288,7 +303,7 @@ function MapContent() {
             waitingForFilter ? (status === 'loading' ? '일정 확인 중' : '일정 확인 필요') : matched.length + '명의 교관'}</strong></div>
           <span><ShieldCheck size={15}/>활동지역 기준</span>
         </div>
-        <div className="scheduleTools">
+        {(instructors.length > 0 || onlyAvailable || selectedDay) && <div className="scheduleTools">
           <label className="scheduleFilter">
             <input type="checkbox" checked={onlyAvailable || !!selectedDay} onChange={event => {
               setOnlyAvailable(event.target.checked)
@@ -302,8 +317,9 @@ function MapContent() {
               {days.map(day => <option key={day} value={day}>{formatLessonDay(day)}</option>)}
             </select>
           </label>}
-        </div>
-        <p className="yataMapMessage" role="status"><LocateFixed size={15}/>{message}</p>
+        </div>}
+        {(instructors.length > 0 || searchFailed || searching || applied) &&
+          <p className="yataMapMessage" role="status"><LocateFixed size={15}/>{message}</p>}
         {inArea.length > 0 && status === 'error' && (
           <section className="scheduleNotice" role="alert">
             <strong>공개 일정을 불러오지 못했습니다.</strong>
@@ -342,7 +358,7 @@ function MapContent() {
         )}
         <div className="yataMapCards">
           {dataError && <div role="alert" className="bookingError">{dataError}{' '}
-            <button type="button" className="ghostBtn" onClick={() => { setRetry(n => n + 1); retrySchedule() }}>다시 불러오기</button></div>}
+            <button type="button" className="ghostBtn" onClick={() => setRetry(n => n + 1)}>다시 불러오기</button></div>}
           {matched.map(i => {
             const slots = daySlots(i.id)
             const next = slots[0]

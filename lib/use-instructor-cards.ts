@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
-import { fetchSlots, readPages } from './catalog'
+import { readPages } from './catalog'
+import { usePublicSchedule } from './use-public-schedule'
 import { canRequest, isFutureSlot, type InstructorChecks, type LessonSlot } from './booking-time'
 
 export type InstructorSummary = InstructorChecks & {
@@ -17,7 +18,6 @@ export type InstructorSummary = InstructorChecks & {
   intro: string | null
 }
 
-type Availability = LessonSlot & { instructor_id: string }
 export type Schedules = {
   status: 'loading' | 'ready' | 'error'
   next: Map<string, LessonSlot>
@@ -30,8 +30,11 @@ export function useInstructorCards(mode: 'featured' | 'all') {
   const [instructors, setInstructors] = useState<InstructorSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [slots, setSlots] = useState<Availability[]>([])
-  const [status, setStatus] = useState<Schedules['status']>('loading')
+  const target = useMemo(() => {
+    if (loading || error || !instructors.some(canRequest)) return null
+    return mode === 'featured' ? instructors.filter(canRequest).map(i => i.id) : undefined
+  }, [instructors, mode, loading, error])
+  const { slots, status, retry: retrySchedule } = usePublicSchedule(target)
   const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
@@ -39,8 +42,11 @@ export function useInstructorCards(mode: 'featured' | 'all') {
     const { signal } = controller
     setLoading(true)
     setError('')
-    setStatus('loading')
-    setSlots([])
+    const timeout = window.setTimeout(() => {
+      controller.abort()
+      setError('교관 정보 확인이 지연되고 있습니다. 다시 시도해주세요.')
+      setLoading(false)
+    }, 15_000)
 
     async function load() {
       const read = (from: number, to: number) => supabase.from('instructors')
@@ -66,27 +72,15 @@ export function useInstructorCards(mode: 'featured' | 'all') {
       if (signal.aborted) return
       setInstructors(people)
       setLoading(false)
-
-      // Display profiles and prices immediately, even if schedule lookup fails.
-      const ids = people.filter(canRequest).map(person => person.id)
-      if (!ids.length) { setStatus('ready'); return }
-      try {
-        const rows = await fetchSlots(signal, mode === 'featured' ? ids : undefined)
-        if (signal.aborted) return
-        setSlots(rows)
-        setNow(Date.now())
-        setStatus('ready')
-      } catch {
-        if (!signal.aborted) setStatus('error')
-      }
     }
-    void load()
-    return () => controller.abort()
+    void load().finally(() => window.clearTimeout(timeout))
+    return () => { window.clearTimeout(timeout); controller.abort() }
   }, [mode, attempt])
 
   useEffect(() => {
     if (!slots.length) return
     const tick = () => setNow(Date.now())
+    tick()
     const timer = window.setInterval(tick, 60_000)
     window.addEventListener('focus', tick)
     return () => {
@@ -104,5 +98,5 @@ export function useInstructorCards(mode: 'featured' | 'all') {
     return first
   }, [slots, now])
 
-  return { instructors, loading, error, retry: () => setAttempt(n => n + 1), schedules: { status, next } }
+  return { instructors, loading, error, retry: () => setAttempt(n => n + 1), retrySchedule, schedules: { status, next } }
 }

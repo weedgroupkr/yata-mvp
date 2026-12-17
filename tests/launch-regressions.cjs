@@ -13,6 +13,15 @@ function load(path, extra = {}) {
 const { safeNext, authNext } = load('lib/navigation.ts')
 const { isFutureSlot, koreaToday, hasLessonEnded, bookableSlots, initialSelection, canRequest, missingRequirements } = load('lib/booking-time.ts')
 const { matchesServiceRegion } = load('lib/regions.ts')
+test('directory handoff keeps a district but drops a street, landmark, contact or name', () => {
+  const { directoryRegion } = load('lib/regions.ts')
+  assert.equal(directoryRegion('  성남시   분당구 '), '성남시 분당구')
+  assert.equal(directoryRegion('경기도 성남시 분당구 백현동 1'), '경기 성남시 분당구')
+  assert.equal(directoryRegion('강남구'), '강남구')
+  for(const value of ['서울', '교관 이름', '판교역', '강남대로 396', '010-0000-0000', '']) {
+    assert.equal(directoryRegion(value), '')
+  }
+})
 test('interest retains only province, district and standard lesson types', () => {
   const { interestRegion, validDistrict } = load('lib/regions.ts')
   const { interestTopic } = load('lib/data.ts')

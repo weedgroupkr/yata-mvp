@@ -34,6 +34,13 @@ export function interestRegion(address: string) {
   return provinceAliases[province] + ' ' + district
 }
 
+// A district without a province is still a useful directory keyword. Never
+// forward a free-form name, pickup address or phone number to the other view.
+export function directoryRegion(value: string) {
+  const keyword = value.normalize('NFC').trim().replace(/\s+/g, ' ')
+  return interestRegion(keyword) || (validDistrict(keyword) ? keyword : '')
+}
+
 function tokens(value: string): string[] {
   return value.normalize('NFC').trim().split(/\s+/).filter(Boolean).map((part, index) =>
     index === 0 && Object.hasOwn(provinceAliases, part) ? `province:${provinceAliases[part]}` : part

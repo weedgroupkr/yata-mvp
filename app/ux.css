@@ -1,5 +1,20 @@
 /* Shared interaction and readability refinements. Loaded after feature styles. */
 :root{--focus:#b8350a;--muted:#626262}
+html { scroll-padding-block: 84px 18px; }
+body { font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif; }
+.header .brand { color: #142d34; display: inline-flex; align-items: center; gap: 7px; letter-spacing: -.075em; min-height: 44px; flex: none; }
+.header .desktopNav { color: #26393f; font-size: 15px; gap: clamp(18px,2.8vw,36px); }
+.desktopNav a:hover { color: #b33409; }
+.navActions .inboxLink { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #33474b; }
+.navActions .inboxLink:hover, .navActions .inboxLink[aria-current] { color: #b53509; background: #fff0e7; }
+@media(max-width: 960px) {
+  .header .desktopNav { gap: 15px; font-size: 14px; }
+}
+@media(max-width: 800px) {
+  html { scroll-padding-block: 72px calc(83px + env(safe-area-inset-bottom,0px)); }
+  .header .brand { font-size: 23px; gap: 5px; }
+  .header .brand img { width: 29px; height: 29px; }
+}
 body{line-height:1.5;-webkit-text-size-adjust:100%}
 h1,h2,h3,h4{line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
 button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
@@ -26,6 +41,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .academyInfo{grid-column:1/-1;flex-basis:100%;padding:16px;border:1px solid #e9dfd7;background:#fffaf6;border-radius:14px;margin:12px 0;min-width:0}.academyInfo h3{margin:8px 0}.academyInfo p{display:block;font-size:14px;line-height:1.7;margin:8px 0;color:#555;overflow-wrap:anywhere}.academyInfo summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;font-size:14px}.academyPolicy{white-space:pre-wrap}.partnerAdmin>.panel{margin:20px 0}.partnerAdmin label{display:grid;gap:7px;font-size:14px;font-weight:700}.partnerAdmin input:not([type=checkbox]),.partnerAdmin select,.partnerAdmin textarea{width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:white}.partnerAdmin textarea{min-height:100px;resize:vertical}.academyForm fieldset{border:0;margin:0;padding:0;min-width:0}.academyFields{display:grid;grid-template-columns:1fr 1fr;gap:16px}.academyForm fieldset>label{margin-top:18px}.partnerAdmin .academyCheck{display:flex;align-items:center}.academyCheck input{width:20px;height:20px;flex:none}.academyRow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid var(--line);flex-wrap:wrap}.academyRow p{margin:5px 0}.academyTable{overflow:auto}.academyTable table{border-collapse:collapse;width:100%;font-size:14px}.academyTable th,.academyTable td{text-align:left;white-space:nowrap;border-bottom:1px solid var(--line);padding:12px}.partnerAdmin li{margin:10px 0}.partnerAdmin p{line-height:1.8}@media(max-width:600px){.academyFields{grid-template-columns:1fr}.academyRow>label{width:100%}}
 
 .yataMapLayout.listOnly { display: block; }
+.mapFallback { color: #49575f; background: #f1f5f6; font-size: 14px; line-height: 1.65; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
 .listOnly .yataMapResults { max-height: none; overflow: visible; padding: 0; }
 .listOnly .yataMapCards { grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); }
 .scheduleFilter { display: flex; align-items: center; gap: 9px; min-height: 44px; cursor: pointer; font-size: 14px; }

@@ -27,6 +27,7 @@ function UpdatesContent({ draft }: { draft: string }) {
   const generation=useRef(0),writing=useRef(false)
   const initialized = useRef<string | null>(null)
   const [hint, setHint] = useState('')
+  const [preview, setPreview] = useState('')
   const returnTo = draft ? '/updates?draft=' + draft : '/updates'
   const load=useCallback(async()=>{
     const n=++generation.current
@@ -35,7 +36,12 @@ function UpdatesContent({ draft }: { draft: string }) {
       if(n!==generation.current)return
       if (authError && authError.name !== 'AuthSessionMissingError' && authError.status !== 401) throw authError
       setVisitor(!user)
-      if(!user){show(null);fail('');return}
+      if (!user) {
+        const saved = draft ? readLocation('interest', draft) : null
+        const selected = [interestRegion(saved?.query || ''), interestTopic(saved?.purpose)].filter(Boolean)
+        setPreview(selected.join(' · '))
+        show(null);fail('');return
+      }
       const r=await supabase.rpc('my_lesson_updates')
       if(n!==generation.current)return
       if(r.error||!Array.isArray(r.data?.notices)||!Array.isArray(r.data?.matches))throw Error()
@@ -97,6 +103,7 @@ function UpdatesContent({ draft }: { draft: string }) {
     {message&&<div className={s.msg} role="status">{message}</div>}
     {error&&<div className={s.msg} role="alert">{error} <button onClick={()=>void load()}>다시 확인</button></div>}
     {visitor?<section className={s.card}><h2>지역 사전 신청</h2>
+      {preview && <p role="status"><strong>선택한 조건 · {preview}</strong><br/>로그인 후 희망 시간대를 선택하고 신청을 마무리하세요.</p>}
       <p>로그인 후 시·군·구, 연수 목적, 희망 시간대를 등록하면 조건에 맞는 공개 수업을 모아서 볼 수 있습니다. 사전 신청으로 예약이 확정되지는 않습니다.</p>
       <div className={s.actions}><Link href={'/login?next='+encodeURIComponent(returnTo)}>로그인하고 신청하기</Link><Link href="/support#schedule">이메일로 문의하기</Link></div>
     </section>:!feed&&!error?<p>소식을 확인하고 있습니다.</p>:null}
