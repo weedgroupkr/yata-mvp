@@ -95,8 +95,7 @@ async function newSession(role) {
     else if (rpc === 'get_booking_academy') body = !linked ? null : { name: '테스트 수업 제공 학원', address: '서울 강남구', public_phone: '02-000-0000', refund_policy: '테스트 환불 안내', booking_allowed: true, snapshot: !!req.postDataJSON().p_booking_id }
     else if (rpc === 'dispatch_for_coach') body = role === 'instructor' && booking ? [{ id:booking.id, vehicle:'연수 1호', model:'테스트 차량' }] : []
     else if (rpc === 'is_admin') body = role === 'admin'
-    else if (rpc === 'yata_get_my_credential') body = 'PRIVATE-TEST-CREDENTIAL'
-    else if (rpc === 'yata_save_my_instructor') { savePayload = req.postDataJSON(); Object.assign(instructor, savePayload.profile_data); serviceRegions = instructor.area.split(', ').map(region_name => ({ instructor_id: teacherId, region_name })); body = null }
+    else if (rpc === 'save_teaching_profile') { savePayload = req.postDataJSON(); Object.assign(instructor, savePayload.profile_data); serviceRegions = instructor.area.split(', ').map(region_name => ({ instructor_id: teacherId, region_name })); body = null }
     else if (rpc === 'request_priced_lesson') {
       bookingPayload = req.postDataJSON()
       const p = bookingPayload
@@ -492,13 +491,14 @@ async function screenshot(page, name) {
   console.log('PASS admin mail drafts, stale-state handling, manual contact records and non-admin denial')
   await teacher.goto(origin + '/dashboard/instructor/profile')
   await teacher.getByRole('button', { name: '변경사항 저장' }).waitFor()
-  assert.equal(await teacher.getByPlaceholder('자격증 또는 관련 등록번호').inputValue(), 'PRIVATE-TEST-CREDENTIAL')
+  assert.equal(await teacher.getByPlaceholder('자격증 또는 관련 등록번호').count(), 0)
+  await teacher.getByText(/운전면허번호, 자격증 번호나/).waitFor()
   assert.equal(await teacher.getByLabel('운전연수 관련 보험 확인 (운영자 검토 후 반영)').isDisabled(), true)
   await teacher.getByRole('button', { name: '변경사항 저장' }).click()
   await teacher.getByText('교관 프로필이 저장되었습니다.', { exact: false }).waitFor()
-  assert.equal(savePayload.private_license_number, 'PRIVATE-TEST-CREDENTIAL')
+  assert.equal('private_license_number' in savePayload, false)
   assert.equal('insurance_verified' in savePayload.profile_data, false)
-  console.log('PASS private credential editing preserves operator-only insurance verification')
+  console.log('PASS instructor edits omit private credential numbers and preserve insurance verification')
   await teacher.getByLabel('활동지역 검색어').fill('판교역')
   await teacher.getByRole('button', { name: '지역 찾기', exact: true }).click()
   await teacher.getByRole('list', { name: '활동지역 검색 결과' }).getByRole('button').click()

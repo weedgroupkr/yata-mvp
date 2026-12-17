@@ -23,7 +23,7 @@ create table yata_private.signup_receipts (
 alter table yata_private.signup_receipts enable row level security;
 revoke all on table yata_private.signup_receipts from public,anon,authenticated;
 create function yata_private.capture_signup_notice() returns trigger
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $notice$
 begin
   insert into yata_private.signup_receipts(account_id,terms_version,privacy_version)
     select u.id,u.raw_user_meta_data->>'terms_accepted',u.raw_user_meta_data->>'privacy_read'
@@ -31,7 +31,7 @@ begin
       and u.raw_user_meta_data->>'privacy_read'='2026-12-17'
     on conflict(account_id) do nothing;
   return null;
-end $;
+end $notice$;
 revoke all on function yata_private.capture_signup_notice() from public,anon,authenticated;
 create trigger capture_signup_notice after insert on public.profiles
   for each row execute function yata_private.capture_signup_notice();
@@ -39,6 +39,26 @@ create trigger capture_signup_notice after insert on public.profiles
 alter table yata_private.booking_academies
   add column disclosure_version text,
   add column disclosed_at timestamptz;
+
+-- Existing verification data stays in the database during profile edits.
+create function yata_private.save_teaching_profile(target_instructor_id uuid, profile_data jsonb)
+returns void language plpgsql security definer set search_path='' as $profile$
+declare saved text;
+begin
+  if auth.uid() is null then raise exception 'AUTH_REQUIRED'; end if;
+  select c.license_number into saved from public.instructors i join yata_private.instructor_credentials c
+    on i.id=c.instructor_id and i.user_id=c.owner_id
+    where i.id=target_instructor_id and i.user_id=auth.uid() for update of i,c;
+  if not found then raise exception 'INSTRUCTOR_REQUIRED'; end if;
+  perform public.yata_save_my_instructor(target_instructor_id,profile_data,saved);
+end $profile$;
+create function public.save_teaching_profile(target_instructor_id uuid, profile_data jsonb)
+returns void language sql security invoker set search_path='' begin atomic
+  select yata_private.save_teaching_profile(target_instructor_id,profile_data);
+end;
+revoke all on function public.save_teaching_profile(uuid,jsonb),yata_private.save_teaching_profile(uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.save_teaching_profile(uuid,jsonb),yata_private.save_teaching_profile(uuid,jsonb) to authenticated;
+revoke execute on function public.yata_save_my_instructor(uuid,jsonb,text) from public,anon,authenticated;
 
 -- A new instructor has no agreed rate. Never rewrite existing instructor records here.
 alter table public.instructors alter column base_price_2h set default 0;

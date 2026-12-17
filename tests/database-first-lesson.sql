@@ -33,6 +33,11 @@ begin
   begin perform public.set_lesson_price(school,i,0,99000); assert false,'stale editor';
     exception when raise_exception then assert sqlerrm='PRICE_STALE'; end;
   perform public.admin_review_instructor(i,true,true);
+  insert into yata_private.instructor_credentials(instructor_id,owner_id,license_number) values(i,coach,'EXISTING');
+  perform set_config('request.jwt.claim.sub',coach::text,true);
+  perform public.save_teaching_profile(i,'{"name":"Coach","area":"Test","vehicle":"Model","specialties":["주차"],"licenses":["2종"],"dual_brake":true}'::jsonb);
+  assert (select license_number='EXISTING' from yata_private.instructor_credentials where instructor_id=i);
+  assert (select active and insurance_verified from public.instructors where id=i);
   insert into public.instructor_availability(instructor_id,lesson_date,start_time,is_available)
     values(i,today+2,'10:00',true),(i,today+3,'10:00',true);
   insert into public.bookings(learner_id,instructor_id,lesson_type,lesson_date,start_time,duration_minutes,pickup_text,amount,status)

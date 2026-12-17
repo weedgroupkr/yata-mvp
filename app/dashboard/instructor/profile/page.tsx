@@ -29,7 +29,6 @@ export default function InstructorProfilePage() {
 
   const [name, setName] = useState('')
   const [area, setArea] = useState('')
-  const [licenseNumber, setLicenseNumber] = useState('')
   const [vehicle, setVehicle] = useState('')
   const [vehicleYear, setVehicleYear] = useState('')
   const [transmission, setTransmission] = useState('자동')
@@ -158,9 +157,6 @@ export default function InstructorProfilePage() {
         setLicenses(
           instructor.licenses || []
         )
-        const { data: credential, error: credentialError } = await supabase.rpc('yata_get_my_credential', { target_instructor_id: instructor.id })
-        if (credentialError) { setError('자격정보를 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.'); return }
-        setLicenseNumber(credential || '')
         setVehicle(
           instructor.vehicle || ''
         )
@@ -271,9 +267,8 @@ export default function InstructorProfilePage() {
         return
       }
 
-      const { error } = await supabase.rpc('yata_save_my_instructor', {
+      const { error } = await supabase.rpc('save_teaching_profile', {
         target_instructor_id: profile.id,
-        private_license_number: licenseNumber.trim() || null,
         profile_data: {
           name: name.trim(), area: area.trim(), specialties, licenses,
           vehicle: vehicle.trim(), vehicle_year: vehicleYear ? Number(vehicleYear) : null,
@@ -517,32 +512,7 @@ export default function InstructorProfilePage() {
               )}
             </div>
 
-            <label
-              style={{
-                display: 'block',
-                marginTop: 18,
-              }}
-            >
-              <div
-                style={{
-                  fontWeight: 700,
-                  marginBottom: 8,
-                }}
-              >
-                자격증 번호
-              </div>
-
-              <input
-                value={licenseNumber}
-                onChange={(e) =>
-                  setLicenseNumber(
-                    e.target.value
-                  )
-                }
-                placeholder="자격증 또는 관련 등록번호"
-                style={inputStyle}
-              />
-            </label>
+            <p className="helper">교육 가능 종별만 선택해주세요. 운전면허번호, 자격증 번호나 신분증 이미지는 입력하지 마세요. 기존 확인 자료의 정정은 고객센터로 문의하세요.</p>
           </section>
 
           <section>
