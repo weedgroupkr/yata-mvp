@@ -28,6 +28,7 @@ export default function SupportPage() {
 
       <section className="contentCard" id="schedule" aria-labelledby="schedule-title">
         <h2 id="schedule-title">연수 일정 문의</h2>
+        <p><Link href="/updates">지역 알림 신청</Link>에서 원하는 지역과 시간대에 맞는 수업을 확인하세요.</p>
         <p>원하는 일정이 보이지 않으면 연수 지역과 목적, 희망 요일·시간대를 알려주세요. 지역은 시·군·구까지만 적어주세요.</p>
         <a className="primaryBtn" href={supportMailto('schedule')}>일정 문의 메일 작성하기</a>
         <p className="supportHint">메일 앱에서 내용을 확인하고 직접 보내주세요. 일정 문의만으로 예약이 접수되지는 않습니다. 메일 앱이 열리지 않으면 {SUPPORT_EMAIL} 주소로 보내주세요.</p>
@@ -53,6 +54,7 @@ export default function SupportPage() {
 
       <section className="contentCard" id="account" aria-labelledby="account-help-title">
         <h2 id="account-help-title">계정 복구·탈퇴·개인정보 문의</h2>
+        <p><Link href="/updates#privacy">개인정보 요청 접수와 검토 현황</Link>은 로그인 후 확인할 수 있습니다.</p>
         <p>개인정보 보호책임자: {OPERATOR_NAME} · <a href={supportMailto('account')}>{SUPPORT_EMAIL}</a></p>
         <p>비밀번호를 잊으셨다면 <Link href="/reset-password">비밀번호 재설정</Link>을 이용해주세요.</p>
         <p>회원 탈퇴나 개인정보 열람·수정·삭제를 요청하려면 가입한 이메일로 요청 내용을 보내주세요. 본인 확인과 처리 범위는 회신으로 안내합니다. 메일 작성 버튼을 누르는 것만으로 탈퇴나 삭제가 완료되지는 않습니다.</p>

@@ -80,3 +80,8 @@
   .desk input:not([type=checkbox]), .desk select { padding-inline:8px; }
 }
 @media(max-width:440px) {.filters,.fields {grid-template-columns:minmax(0,1fr);}}
+
+.blockForm { margin-top:14px; border-top:1px solid var(--edge); padding-top:12px; }
+.blockForm summary { font-weight:750; color:var(--dark); padding:7px 0; }
+.blockForm form { display:grid; gap:16px; margin:12px 0 0; }
+.blockForm .filters label { flex:1 1 150px; }

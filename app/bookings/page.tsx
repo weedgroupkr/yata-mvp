@@ -1,4 +1,5 @@
 'use client'
+import { delayedRequest } from '@/lib/lesson-inbox'
 import { LocationLink } from '@/components/location-link'
 import { AcademyInfo } from '@/components/academy-info'
 import { Suspense, useCallback, useEffect, useMemo, useState, useRef } from 'react'
@@ -18,6 +19,7 @@ const statusHelp = {
 } as const
 type Booking = {
   id: string
+  created_at?: string
   lesson_type: string
   lesson_date: string
   start_time: string
@@ -93,6 +95,7 @@ function BookingCard({
       <Journey status={b.status} />
       <AcademyInfo bookingId={b.id} />
       <p className="bookingStatusHelp">{statusHelp[b.status]}</p>
+      {delayedRequest(b,Date.now())&&<p className="bookingError">{delayedRequest(b,Date.now())} · 자동 취소되지 않습니다. 학원에 문의해주세요.</p>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {(b.status === 'requested' || b.status === 'confirmed') && (
           <button disabled={workingId === b.id} onClick={() => onCancel(b.id)}>
@@ -161,7 +164,7 @@ function BookingsContent() {
       const { data, error } = await supabase
         .from('bookings')
         .select(
-          'id,lesson_type,lesson_date,start_time,duration_minutes,pickup_text,amount,status,instructor:instructors(id,name,vehicle),reviews(id),lesson_logs(id)',
+          'id,created_at,lesson_type,lesson_date,start_time,duration_minutes,pickup_text,amount,status,instructor:instructors(id,name,vehicle),reviews(id),lesson_logs(id)',
         )
         .eq('learner_id', user.id)
         .order('lesson_date', { ascending: false })
@@ -277,6 +280,7 @@ function BookingsContent() {
         <div>
           <span>MY LESSONS</span>
           <h1>내 수업</h1>
+          <Link className="textLink" href="/updates">내 소식 · 배차 현황과 지역 알림 →</Link>
           <p>예약부터 수업 기록, 후기와 재예약까지 관리합니다.</p>
         </div>
         <Link href="/map" className="primaryBtn">

@@ -1,4 +1,5 @@
 'use client'
+import { delayedRequest } from '@/lib/lesson-inbox'
 import { AcademyInfo } from '@/components/academy-info'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -10,7 +11,7 @@ import { usePageRefresh } from '@/lib/use-page-refresh'
 import { BookingHistory } from '@/components/booking-history'
 
 type Booking = {
-  id: string; lesson_type: string; lesson_date: string; start_time: string;
+  id: string; created_at?:string; lesson_type: string; lesson_date: string; start_time: string;
   duration_minutes: number; pickup_text: string; amount: number; status: BookingStatus;
   learner_name: string; learner_email: string | null;
   instructor_name: string; instructor_email: string | null;
@@ -88,7 +89,7 @@ export default function AdminBookingsPage() {
   }
 
   return <main className="container section pageTop">
-    <div className="pageHead"><div><span>YA TA ADMIN</span><h1>예약 운영 관리</h1><p>예약 상태와 양쪽 안내 여부를 확인합니다.</p></div><Link className="ghostBtn" href="/admin/instructors">교관 승인 관리</Link></div>
+    <div className="pageHead"><div><span>YA TA ADMIN</span><h1>예약 운영 관리</h1><Link className="textLink" href="/admin/overview">운영 현황 · 지연 요청과 지역 수요 →</Link><p>예약 상태와 양쪽 안내 여부를 확인합니다.</p></div><Link className="ghostBtn" href="/admin/instructors">교관 승인 관리</Link></div>
     <nav className="dashboardShortcuts"><Link href="/admin/academies">제휴 학원 관리</Link></nav><section className="panel">
       <p>자동 이메일 알림은 제공하지 않습니다. 메일 초안을 열어 내용을 확인하고 직접 발송한 뒤 안내 기록을 남겨주세요. 발송·수신 여부가 자동으로 검증되지는 않습니다.</p>
       <p>상태가 변경되면 새 상태에 대한 안내가 필요합니다. 취소 기록은 환불 완료를 뜻하지 않습니다.</p>
@@ -103,6 +104,7 @@ export default function AdminBookingsPage() {
     {loading ? <p>예약을 불러오는 중...</p> : !error && items.length === 0 ? <p className="panel">해당하는 예약이 없습니다.</p> : <div className="adminBookingList">{items.map(booking => <article className="panel adminBooking" key={booking.id}>
       <div className="panelHead"><h2>{booking.lesson_type}</h2><strong className="status">{bookingStatusLabels[booking.status]}</strong></div>
       <p>{booking.lesson_date} {booking.start_time} · {booking.duration_minutes}분 · {Number(booking.amount).toLocaleString()}원</p>
+      {delayedRequest(booking,checkedAt||Date.now())&&<p className="bookingError">{delayedRequest(booking,checkedAt||Date.now())}</p>}
       <p>시작 장소: {booking.pickup_text}</p><p className="bookingReference">예약번호: {booking.id}</p>
       <ProviderDetails bookingId={booking.id}/><div className="adminContacts">{(['learner', 'instructor'] as const).map(recipient => {
         const email = booking[`${recipient}_email`], contacted = booking[`${recipient}_contacted_at`]

@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { duties, type Member, type School, type Vehicle, type Week } from '@/lib/dispatch'
 import s from './desk.module.css'
 
-export type Save = (action:'dispatch_assign'|'dispatch_member'|'dispatch_vehicle',
+export type Save = (action:'desk_block'|'release_desk_block'|'dispatch_assign'|'dispatch_member'|'dispatch_vehicle',
   params:Record<string,string|number|boolean|null>,success:string)=>Promise<boolean>
 
 export function Fleet({data,save,disabled}:{data:Week;save:Save;disabled:boolean}) {

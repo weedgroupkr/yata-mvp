@@ -55,10 +55,29 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
       else if (name === 'dispatch_schools') {
         if (state.notInstalled) { status=404; body={code:'PGRST202',message:'not installed'} }
         else body = {admin: state.role==='admin', schools:state.desk || []}
+      } else if (name === 'my_lesson_updates') {
+        body={interest:state.interest||null,matches:state.interest?[{id:instructor.id,name:instructor.name,day:'2030-06-15',starts:'10:00'}]:[],
+          notices:[{id:'demo-request',day:'2030-06-15',starts:'14:00',topic:'주차',status:'requested',audience:'learner',delayed:true,assigned:false}],privacy:state.privacy||null}
+      } else if(name==='set_lesson_interest') {
+        state.interest=payload.area?{region:payload.area,period:payload.window_name,topic:payload.purpose}:null;body=null
+      } else if(name==='submit_privacy_request') {
+        state.privacy={request_kind:payload.kind,received_at:'2030-06-15T00:00:00Z'};body=null
+      } else if(name==='ops_overview') {
+        if(state.role!=='admin'){status=403;body={message:'ADMIN_REQUIRED'}}
+        else body={members:20,newMembers:3,available:2,upcoming:1,unassigned:1,urgent:1,unresolved:1,
+          sales:{all:4,confirmed:2,cancelled:1,complete:1,amount:88000},
+          demand:[{region:'경기 성남시',topic:'주차',period:'weekend',total:2}],schools:[],pendingPrivacy:1,
+          requests:[{id:'case1',request_kind:'access',received_at:'2030-06-10T00:00:00Z',reviewed_at:state.reviewed?'2030-06-11T00:00:00Z':null}]}
+      } else if(name==='review_privacy_request'){state.reviewed=true;body=null
+      } else if(name==='desk_block'){
+        state.blocks=[{id:'block',vehicle:payload.car,source:payload.channel,day:payload.service_day,start:payload.start_label,
+          teacherId:payload.teacher,minutes:payload.length_minutes,availableAt:payload.service_day+' 16:00'}];body=null
+      } else if(name==='release_desk_block'){state.blocks=[];body=null
       } else if (name === 'dispatch_week') {
         const school=state.desk?.find(a=>a.id===payload.school)
         if (!school) { status=403; body={message:'SCHOOL_ACCESS_DENIED'} }
         else body = {duty:school.duty,vehicles:state.cars||[],models:['테스트 차량'],
+          blocks:state.blocks||[],teachers:[{id:'T1',name:'김민준',model:'테스트 차량'}],
           members:school.duty==='admin'?state.staff||[]:undefined,
           lessons:(state.lessons||[]).filter(l=>l.day>=payload.first_day && l.day<'2030-06-17' && payload.first_day==='2030-06-10' && school.id==='s1')}
       } else if (name === 'dispatch_assign') {
@@ -423,7 +442,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     const signup = guestState.calls.filter(c => c.name === 'signup').at(-1)
     const cleanNext = '/book?instructor=' + instructor.id + '&location=required'
     assert.equal(signup.payload.data.terms_accepted,'2026-12-17')
-    assert.equal(signup.payload.data.privacy_read,'2026-12-17')
+    assert.equal(signup.payload.data.privacy_read,'2026-12-17.2')
     assert.equal(signup.payload.data.post_auth_next, cleanNext)
     assert.ok(!JSON.stringify(signup.payload).includes('pickup'))
     assert.equal(await guest.locator('main').getByRole('link', { name: '로그인', exact: true }).getAttribute('href'), '/login?next=' + encodeURIComponent(cleanNext))
@@ -464,6 +483,27 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.goto(origin + '/admin/instructors')
     await guest.getByRole('alert').getByText('관리자 권한이 필요합니다.').waitFor()
     assert.equal(await guest.getByText('등록된 교관이 없습니다.', { exact: true }).count(), 0)
+    await guest.goto(origin+'/admin/overview')
+    await guest.getByText('운영 관리자만 확인할 수 있습니다.').waitFor()
+    await guest.goto(origin+'/updates')
+    await guest.getByText(/확인 필요 · 차량 임시 확보/).waitFor()
+    await guest.getByLabel('시·군·구',{exact:true}).fill('성남시 분당구')
+    const interestButton=guest.getByRole('button',{name:'지역 알림 신청',exact:true})
+    assert.equal(await interestButton.isDisabled(),true)
+    await guest.getByRole('checkbox',{name:/일정 안내와 지역별/}).check()
+    await guest.getByLabel('희망 시간대').selectOption('weekend')
+    await interestButton.click()
+    await guest.getByRole('link',{name:/교관 일정 보기/}).waitFor()
+    assert.equal(guestState.interest.region,'경기 성남시 분당구')
+    await guest.reload()
+    await guest.getByRole('button',{name:'사전 신청 해제'}).click()
+    await interestButton.waitFor()
+    await guest.getByLabel('요청 유형').selectOption('closure')
+    await guest.getByRole('button',{name:'검토 요청하기'}).click()
+    await guest.getByText(/회원 탈퇴 · 접수 완료/).waitFor()
+    assert.equal(guestState.interest,null)
+    assert.equal(guestState.privacy.request_kind,'closure')
+    console.log('PASS late request stays open, voluntary regional interest, matching, opt-out, privacy review and non-admin denial')
     // Cold navigation with an existing session must hydrate cleanly, even when
     // the SDK emits INITIAL_SESSION before both navigation menus have mounted.
     for (let round = 0; round < 3; round++) {
@@ -546,6 +586,13 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     const { page: admin, state: adminState } = await session('admin')
     await login(admin)
     await admin.waitForURL('**/admin/bookings')
+    await admin.goto(origin+'/admin/overview')
+    await admin.getByText('88,000원',{exact:true}).waitFor()
+    await admin.getByText('경기 성남시',{exact:true}).waitFor()
+    await admin.getByRole('button',{name:'검토 시작'}).click()
+    await admin.getByRole('button',{name:'처리 완료 기록'}).waitFor()
+    assert.equal(adminState.reviewed,true)
+    console.log('PASS operator dashboard, demand totals, privacy review without account deletion')
     adminState.fail = 'admin_list_instructors'
     await admin.goto(origin + '/admin/instructors')
     await admin.getByRole('alert').filter({ hasText: '불러오지 못했습니다' }).waitFor()
@@ -840,6 +887,17 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(await desk.getByRole('button',{name:'직원 권한'}).count(),0)
     assert.equal(await desk.getByRole('button',{name:'차량 관리'}).count(),0)
     assert.equal(await assigned.locator('option[value="1"]').isDisabled(),true)
+    await desk.getByText('외부 일정 추가',{exact:true}).click()
+    await desk.getByLabel('일정 구분').selectOption('maintenance')
+    await desk.getByLabel('사용 차량').selectOption('2')
+    await desk.getByLabel('시작 시각',{exact:true}).fill('14:00')
+    await desk.getByRole('button',{name:'외부 일정 등록'}).click()
+    await desk.getByRole('button',{name:'일정 해제'}).waitFor()
+    assert.equal(await assigned.locator('option[value="2"]').isDisabled(),true)
+    assert.equal(office.calls.filter(x=>x.name==='desk_block').at(-1).payload.teacher,null)
+    await desk.getByRole('button',{name:'일정 해제'}).click()
+    await desk.getByRole('button',{name:'일정 해제'}).waitFor({state:'detached'})
+    console.log('PASS school desk maintenance blocks dispatch and release restores the choice')
     await assigned.selectOption('2')
     office.stale=true
     await desk.getByRole('article',{name:/이서연/}).getByRole('button',{name:'저장'}).click()

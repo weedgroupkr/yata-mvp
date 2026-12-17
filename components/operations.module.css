@@ -1,0 +1,31 @@
+.wrap { width:min(960px,calc(100% - 36px));margin:0 auto;padding:38px 0 100px;color:#162e36;word-break:keep-all;overflow-wrap:anywhere; }
+.wrap * {min-width:0}
+.wrap h1,.wrap h2,.wrap h3,.wrap p {margin:0}
+.wrap h1 {font-size:clamp(28px,5vw,40px);letter-spacing:-.05em}
+.wrap h2 {font-size:21px;letter-spacing:-.035em}
+.wrap p,.wrap small {line-height:1.65;color:#516571;font-size:14px}
+.wrap strong {line-height:1.45}
+.wrap h1+p {margin:9px 0 18px}
+.wrap a,.link {color:#a2340c;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.kicker {font-size:12px;letter-spacing:.1em;font-weight:800;color:#a2340c;display:block;margin-bottom:8px}
+.card,.notice {margin-top:16px;padding:clamp(16px,3vw,24px);background:#fff;border:1px solid #d8e3e6;border-radius:18px;display:grid;gap:14px}
+.notice {background:#eaf5f3;border-color:#c5e5df;color:#174139;margin-bottom:12px}
+.grid,.stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));gap:12px}
+.stats div {display:grid;gap:6px;background:#eef5f5;padding:14px;border-radius:12px}
+.stats strong {font-size:23px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.row,.actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row {justify-content:space-between;border-top:1px solid #e6eded;padding-top:14px}
+.row>div:first-child {flex:1 1 180px}
+.wrap label {font-weight:700;font-size:14px;display:grid;align-content:start;gap:7px}
+.wrap input:not([type=checkbox]),.wrap select,.wrap button {background:#fff;color:#18323c;min-height:44px;font-size:16px;border:1px solid #cedce0;padding:9px 12px;border-radius:10px;max-width:100%}
+.wrap button {font-size:14px;font-weight:750;cursor:pointer}
+.wrap button:disabled {cursor:default;opacity:.55}
+.wrap button.main {background:#173e41;color:#fff;border-color:#173e41}
+.wrap label.check {display:flex;align-items:flex-start;font-weight:550;line-height:1.6}
+.wrap label.check input {width:20px;height:20px;flex-shrink:0;margin:0}
+.wrap summary {font-size:17px;cursor:pointer;font-weight:750}
+.wrap details[open] summary {margin-bottom:14px}
+.msg {position:sticky;top:72px;z-index:2;padding:12px 16px;border-radius:12px;background:#15393e;color:#fff;margin:12px 0}
+.wrap [role=alert] {background:#fff2e7;color:#8c3416}
+.wrap :focus-visible {outline:3px solid #236068;outline-offset:3px}
+@media(max-width:550px){.wrap{padding-top:24px}.stats{grid-template-columns:1fr 1fr}.stats strong{font-size:19px}.grid{grid-template-columns:1fr}}
