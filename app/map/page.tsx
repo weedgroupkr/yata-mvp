@@ -13,7 +13,7 @@ import { lessonTypes, matchingSpecialties } from '@/lib/data'
 import { canRequest, isFutureSlot, formatLessonDay } from '@/lib/booking-time'
 import { fetchRegions, readPages } from '@/lib/catalog'
 import { usePublicSchedule } from '@/lib/use-public-schedule'
-import { forgetLocation, readLocation } from '@/lib/location-draft'
+import { forgetLocation, readLocation, saveLocation } from '@/lib/location-draft'
 import { matchesServiceRegion } from '@/lib/regions'
 
 declare global{interface Window{kakao:any}}
@@ -239,8 +239,10 @@ function MapContent() {
   useEffect(() => {
     if (mapState === 'loading') return
     if (typed.current) return
-    const keyword = readLocation('map', draft)?.query || initialQ
-    if (draft && !keyword) {
+    const saved = readLocation('map-return', window.history.state?.yataMapDraft)
+    const keyword = saved ? saved.query : readLocation('map', draft)?.query || initialQ
+    if (saved) setPurpose(saved.purpose || '')
+    if (!saved && draft && !keyword) {
       setSearchFailed(true)
       setMessage('이전에 입력한 지역이 만료되었습니다. 지역을 다시 검색해주세요.')
       return
@@ -249,8 +251,20 @@ function MapContent() {
     runSearch(keyword.trim())
   }, [mapState, initialQ, initialPurpose, draft])
 
+  // Associate the filters with this history entry only. Neither the address nor
+  // the search text goes into the URL or the district-only interest request.
+  function rememberSearch() {
+    const state = window.history.state
+    forgetLocation(state?.yataMapDraft)
+    const id = saveLocation('map-return', '', applied, purpose)
+    window.history.replaceState({ ...state, yataMapDraft: id }, '')
+  }
+
   function resetSearch() {
     typed.current = true
+    const { yataMapDraft, ...state } = window.history.state || {}
+    forgetLocation(yataMapDraft)
+    window.history.replaceState(state, '')
     forgetLocation(draft)
     setQuery('')
     setPurpose('')
@@ -337,7 +351,7 @@ function MapContent() {
             <strong role="status">{formatLessonDay(selectedDay)}에 공개된 일정이 없습니다.</strong>
             <div>
               <button className="ghostBtn" type="button" onClick={() => setSelectedDay('')}>날짜 필터 해제</button>
-              <InterestLink className="ghostBtn" address={address} purpose={purpose}/>
+              <InterestLink className="ghostBtn" address={address} purpose={purpose} onInterest={rememberSearch}/>
               <Link className="ghostBtn" href="/support#schedule">일정 문의</Link>
             </div>
           </section>
@@ -351,7 +365,7 @@ function MapContent() {
             <div>
               {onlyAvailable && <button type="button" className="ghostBtn" onClick={() => setOnlyAvailable(false)}>일정 필터 해제</button>}
               <button type="button" className="ghostBtn" onClick={retrySchedule}>일정 다시 확인</button>
-              <InterestLink className="ghostBtn" address={address} purpose={purpose}/>
+              <InterestLink className="ghostBtn" address={address} purpose={purpose} onInterest={rememberSearch}/>
               <Link className="ghostBtn" href="/support#schedule">일정 문의</Link>
             </div>
           </section>
@@ -378,7 +392,7 @@ function MapContent() {
             </LocationLink>
           })}
           {!dataLoading && !dataError && !searching && !searchFailed && inArea.length === 0 &&
-            <EmptyLessons map filtered={instructors.length > 0} address={address} purpose={purpose}
+            <EmptyLessons map onInterest={rememberSearch} filtered={instructors.length > 0} address={address} purpose={purpose}
               reset={query || purpose || draft || onlyAvailable || selectedDay ? resetSearch : undefined}/>}
         </div>
       </section>

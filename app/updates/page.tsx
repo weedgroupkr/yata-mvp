@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {supabase} from '@/lib/supabase'
 import { interestTopic, lessonTypes } from '@/lib/data'
+import { useAccount } from '@/components/navigation'
 import { forgetLocation, readLocation } from '@/lib/location-draft'
 import { interestProvinces, interestRegion, validDistrict } from '@/lib/regions'
 import {usePageRefresh} from '@/lib/use-page-refresh'
@@ -18,6 +19,7 @@ type Feed={
   privacy:{request_kind:keyof typeof privacyKinds;received_at:string;reviewed_at:string|null;outcome:keyof typeof outcomes|null}|null
 }
 function UpdatesContent({ draft }: { draft: string }) {
+  const teaching = useAccount().role === 'instructor'
   const [feed,show]=useState<Feed|null>(null)
   const [visitor,setVisitor]=useState(false)
   const [area,setArea]=useState('경기'),[district,setDistrict]=useState('')
@@ -109,8 +111,12 @@ function UpdatesContent({ draft }: { draft: string }) {
     </section>:!feed&&!error?<p>소식을 확인하고 있습니다.</p>:null}
     {feed&&<>
       <section className={s.card} aria-label="예약 소식">
-        <div className={s.actions}><h2>예약 소식</h2><Link href="/bookings">내 예약</Link></div>
-        {!feed.notices.length&&<p>새 예약 소식이 없습니다. 기존 예약은 내 예약에서 확인할 수 있습니다.</p>}
+        <div className={s.actions}>
+          <h2>예약 소식</h2>
+          {teaching && <Link href="/dashboard/instructor#instructor-bookings">담당 수업 관리</Link>}
+          <Link href="/bookings">{teaching ? '수강생으로 예약한 수업' : '내 예약'}</Link>
+        </div>
+        {!feed.notices.length && <p>새 예약 소식이 없습니다. {teaching ? '담당 수업과 수업 기록은 교관센터에서 확인할 수 있습니다.' : '기존 예약은 내 예약에서 확인할 수 있습니다.'}</p>}
         <div aria-live="polite">{feed.notices.map(n=><div key={n.id} className={s.row}>
           <div><strong>{n.day} · {n.starts.slice(0,5)} · {n.topic}</strong><p>{describe(n)}</p></div>
           {n.audience==='teacher'?<Link href="/dashboard/instructor">교관센터</Link>:<Link href="/bookings">예약 확인</Link>}

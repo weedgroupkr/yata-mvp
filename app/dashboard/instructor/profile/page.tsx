@@ -2,6 +2,7 @@
 import { AcademyInfo } from '@/components/academy-info'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { ServiceRegionPicker } from '@/components/service-region-picker'
@@ -341,8 +342,8 @@ export default function InstructorProfilePage() {
           margin: '0 auto',
         }}
       >
-        <div className="pageHead">
-          <div>
+        <div className="pageHead" style={{ flexWrap: 'wrap', gap: 12 }}>
+          <div style={{ flex: '1 1 400px' }}>
             <span>
               INSTRUCTOR PROFILE
             </span>
@@ -350,9 +351,16 @@ export default function InstructorProfilePage() {
             <h1>
               교관 프로필 관리
             </h1>
+            <Link className="textLink" href="/dashboard/instructor">교관센터로 돌아가기</Link>
+            <p id="profile-review-notice" style={{ wordBreak: 'keep-all', marginBottom: 0 }}>
+              교육 가능 종별, 차량 정보(차종·연식·변속기), 보조브레이크를 변경하면 프로필 공개와 보험 확인이 해제됩니다.
+              운영자가 다시 확인한 후에 공개할 수 있습니다.
+            </p>
           </div>
 
           <button
+            aria-describedby="profile-review-notice"
+            style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
             className="primaryBtn"
             onClick={handleSave}
             disabled={saving}
@@ -429,6 +437,7 @@ export default function InstructorProfilePage() {
                     <button
                       key={item}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() =>
                         toggleSpecialty(
                           item
@@ -452,7 +461,7 @@ export default function InstructorProfilePage() {
                           'pointer',
                       }}
                     >
-                      {item}
+                      {selected && <span aria-hidden="true">✓ </span>}{item}
                     </button>
                   )
                 }
@@ -482,6 +491,7 @@ export default function InstructorProfilePage() {
                     <button
                       key={item}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() =>
                         toggleLicense(
                           item
@@ -505,7 +515,7 @@ export default function InstructorProfilePage() {
                           'pointer',
                       }}
                     >
-                      {item}
+                      {selected && <span aria-hidden="true">✓ </span>}{item}
                     </button>
                   )
                 }

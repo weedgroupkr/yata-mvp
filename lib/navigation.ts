@@ -34,6 +34,51 @@ export function isUpdatesNext(next: string | null) {
   return next === '/updates' || !!next?.startsWith('/updates?')
 }
 
+// Keep the purpose of each return path consistent across login, signup and confirmation.
+export function authDestination(next: string | null) {
+  const path = next?.split('?')[0]
+  switch (path) {
+    case '/book':
+      return {
+        login: '선택한 교관과 예약 내용을 유지한 채 로그인합니다.',
+        title: '예약을 계속하려면 가입해주세요',
+        description: '이 탭에서 가입을 마친 후 예약을 이어갈 수 있습니다. 새 탭에서는 시작 장소를 다시 확인해주세요.',
+        confirmation: '이메일 인증 후 로그인하면 선택한 예약 내용을 이어갈 수 있습니다.',
+      }
+    case '/updates':
+      return {
+        login: '지역 알림을 신청하거나 내 예약 소식을 확인하려면 로그인해주세요.',
+        title: '지역 알림과 내 소식',
+        description: '가입 후 지역과 희망 시간대를 설정할 수 있습니다.',
+        confirmation: '이메일 인증 후 로그인해 내 소식을 확인해주세요.',
+      }
+    case '/instructor/register':
+      return {
+        login: '로그인 후 교관 사전등록을 이어갈 수 있습니다.',
+        title: '교관 가입을 시작합니다',
+        description: '가입한 뒤 소속과 수업 정보를 등록해주세요.',
+        confirmation: '이메일 인증 후 로그인하면 교관 등록으로 이동합니다.',
+      }
+  }
+  const page = path === '/logbook' ? '내 연수 기록'
+    : path === '/bookings' ? '내 예약 내역'
+      : path === '/profile' ? '내 프로필'
+        : path === '/academy' ? '연결된 학원의 예약표와 배차'
+          : null
+  if (page) return {
+    login: `${page}${path === '/academy' ? '를' : '을'} 확인하려면 로그인해주세요.`,
+    title: page + ' 확인',
+    description: '이미 계정이 있다면 수업에 사용한 계정으로 로그인해주세요.',
+    confirmation: `이메일 인증 후 로그인해 ${page} 화면을 확인해주세요.`,
+  }
+  return {
+    login: path?.startsWith('/admin/') ? '관리자 계정으로 로그인해주세요.' : '예약, 연수 기록, 교관 활동을 한 곳에서 관리하세요.',
+    title: '야 타 시작하기',
+    description: '먼저 어떤 방식으로 야 타를 이용할지 선택해주세요.',
+    confirmation: '이메일 인증 후 로그인해주세요.',
+  }
+}
+
 export function isSharedNext(next: string | null) {
   return isUpdatesNext(next) || next === '/academy' || next === '/bookings' || next === '/logbook'
 }

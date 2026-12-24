@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { termsVersion, privacyVersion } from '@/lib/notices'
-import { authNext, isUpdatesNext } from '@/lib/navigation'
+import { authDestination, authNext } from '@/lib/navigation'
 
 type Role = 'learner' | 'instructor'
 
@@ -13,11 +13,13 @@ type Role = 'learner' | 'instructor'
 function SignupContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const next = authNext(searchParams.get('next'))
-
-  const registering = next === '/instructor/register'
-  const updates = isUpdatesNext(next)
-  const [role, setRole] = useState<Role | null>(registering ? 'instructor' : next ? 'learner' : null)
+  const requested = authNext(searchParams.get('next'))
+  const registering = requested === '/instructor/register'
+  const [learnerNext] = useState(registering ? null : requested)
+  const role: Role | null = registering ? 'instructor'
+    : requested || searchParams.get('role') === 'learner' ? 'learner' : null
+  const next = requested
+  const destination = authDestination(next)
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -25,6 +27,14 @@ function SignupContent() {
   const [message, setMessage] = useState('')
   const [agreed, setAgreed] = useState(false)
   const [readPrivacy, setReadPrivacy] = useState(false)
+
+  function chooseRole(choice: Role) {
+    if (loading || choice === role) return
+    setMessage('')
+    const target = choice === 'instructor' ? '/instructor/register' : learnerNext
+    // Keep the header, refresh and sign-in links aligned without clearing form inputs.
+    window.history.replaceState(null, '', target ? '/signup?next=' + encodeURIComponent(target) : '/signup?role=learner')
+  }
 
   async function handleSignup(event: React.FormEvent) {
     event.preventDefault()
@@ -65,13 +75,8 @@ function SignupContent() {
       router.push(role === 'instructor' ? '/instructor/register' : (next ?? '/map'))
       router.refresh()
     } else {
-      setMessage(
-        role === 'instructor'
-          ? '교관 계정 회원가입이 완료되었습니다. 이메일 인증 후 로그인하면 교관 등록으로 이동합니다.'
-          : updates ? '회원가입이 완료되었습니다. 이메일 인증 후 로그인해 내 소식을 확인해주세요.' : next
-            ? '소비자 계정 회원가입이 완료되었습니다. 이메일 인증 후 이 화면의 로그인 버튼으로 돌아오면 선택한 예약 내용을 이어갈 수 있습니다.'
-            : '소비자 계정 회원가입이 완료되었습니다. 이메일 인증 후 로그인해주세요.',
-      )
+      const account = role === 'instructor' ? '교관' : '소비자'
+      setMessage(`${account} 계정 회원가입이 완료되었습니다. ${destination.confirmation}`)
     }
     } catch { setMessage('연결을 확인한 뒤 다시 시도해주세요.') }
     finally { setLoading(false) }
@@ -93,12 +98,8 @@ function SignupContent() {
     <main className="authShell">
       <section className="authCard wide">
         <div className="eyebrow">JOIN YA TA</div>
-        <h1>{updates ? '지역 알림과 내 소식' : registering ? '교관 가입을 시작합니다' : next ? '예약을 계속하려면 가입해주세요' : '야 타 시작하기'}</h1>
-        <p>
-          {updates ? '가입 후 지역과 희망 시간대를 설정할 수 있습니다.' : registering ? '교관을 선택하고 가입한 뒤 소속과 수업 정보를 등록해주세요.' : next
-            ? '이 탭에서 가입을 마친 후 예약을 이어갈 수 있습니다. 새 탭에서는 시작 장소를 다시 확인해주세요.'
-            : '먼저 어떤 방식으로 야 타를 이용할지 선택해주세요.'}
-        </p>
+        <h1>{!next && role === 'learner' ? '소비자 가입을 시작합니다' : destination.title}</h1>
+        <p>{!next && role === 'learner' ? '가입 후 원하는 지역에서 교관과 수업을 찾아보세요.' : destination.description}</p>
 
         <div
           style={{
@@ -108,7 +109,8 @@ function SignupContent() {
             marginTop: 24,
           }}
         >
-          <button type="button" onClick={() => setRole('learner')} style={roleStyle(role === 'learner')}>
+          <button type="button" aria-pressed={role === 'learner'} disabled={loading}
+            onClick={() => chooseRole('learner')} style={roleStyle(role === 'learner')}>
             <div style={{ fontSize: 30 }}>🚘</div>
             <h3>소비자로 이용할게요</h3>
             <p>교관을 비교하고 예약하며 수업 후 Logbook을 관리합니다.</p>
@@ -117,7 +119,9 @@ function SignupContent() {
 
           <button
             type="button"
-            onClick={() => setRole('instructor')}
+            aria-pressed={role === 'instructor'}
+            disabled={loading}
+            onClick={() => chooseRole('instructor')}
             style={roleStyle(role === 'instructor')}
           >
             <div style={{ fontSize: 30 }}>🧑‍🏫</div>
