@@ -20,6 +20,7 @@ const slots = [
   { id: 'future-1', lesson_date: tomorrow, start_time: '10:00', instructor_id: teacherId },
   { id: 'future-2', lesson_date: tomorrow, start_time: '12:00', instructor_id: teacherId },
 ]
+let noPublicTimes = false
 let anotherReview = false, linked = academyMode === 'partner'
 let browser, server, booking = null, log = null, history = [], contact = {}, eventId = 0
 let serviceRegions = [{ instructor_id: teacherId, region_name: '서울 강남' }]
@@ -130,7 +131,7 @@ async function newSession(role) {
     else if (path.endsWith('/instructors')) {
       if (failMap) { status = 503; body = { message: 'fixture unavailable' } }
       else body = url.searchParams.has('id') || url.searchParams.has('user_id') ? instructor : [instructor]
-    } else if (rpc === 'bookable_lesson_times') body = slots
+    } else if (rpc === 'bookable_lesson_times') body = noPublicTimes ? [] : slots
     else if (path.endsWith('/instructor_availability')) {
       if (req.method() === 'POST') {
         slotPayload = req.postDataJSON()
@@ -144,6 +145,9 @@ async function newSession(role) {
       else body = url.searchParams.has('id') ? booking : booking ? anotherReview
         ? [booking, { ...booking, id: '33333333-3333-4333-8333-333333333332', instructor: { ...instructor, name: '두번째' }, reviews: [] }]
         : [booking] : []
+      if (academyMode === 'partner' && Array.isArray(body)) {
+        body = body.map(row => ({ ...row, reviews: row.reviews[0] ?? null, lesson_logs: row.lesson_logs[0] ?? null }))
+      }
     } else if (path.endsWith('/lesson_logs')) body = url.searchParams.has('booking_id') ? log : log ? [log] : []
     else if (path.endsWith('/instructor_service_regions')) body = serviceRegions
     else { pageErrors.push(`Unexpected mocked request: ${path}`); status = 500; body = { message: 'Unexpected fixture request' } }
@@ -428,6 +432,8 @@ async function screenshot(page, name) {
   assert.equal(await teacher.getByRole('button', { name: 'Logbook 저장', exact: true }).count(), 0)
   await learner.getByRole('button', { name: '예약 상태 새로고침' }).click()
   await learner.locator('.bookingRow .status').getByText('수업 완료', { exact: true }).waitFor()
+  const rebook = learner.getByRole('link', { name: '다시 예약', exact: true })
+  assert.equal(new URL(await rebook.getAttribute('href'), origin).searchParams.get('instructor'), teacherId)
   await learner.getByRole('link', { name: 'Logbook 보기' }).click()
   await learner.getByText('다음에는 평행주차 연습', { exact: true }).waitFor()
   assert.equal(log.minutes, 100)
@@ -436,6 +442,17 @@ async function screenshot(page, name) {
   assert.deepEqual(log.skills, [{ skill_key: 'parking', score: 70 }])
   await learner.getByText('미평가', { exact: true }).first().waitFor()
   await screenshot(learner, '03-learner-logbook-mobile')
+  const continueLesson = learner.getByRole('link', { name: '같은 교관과 이어서 연습' })
+  assert.equal(new URL(await continueLesson.getAttribute('href'), origin).searchParams.get('instructor'), teacherId)
+  noPublicTimes = true
+  for (const [path, fallback] of [['/logbook', '/instructors'], ['/bookings', '/map']]) {
+    await learner.goto(origin + path)
+    assert.equal(await learner.getByRole('link', { name: '다른 교관 찾기' }).getAttribute('href'), fallback)
+    assert.equal(await learner.locator('main a[href^="/book?"]').count(), 0)
+    await learner.getByText(/현재 이 교관의 예약 가능 시간이 없습니다/).waitFor()
+  }
+  noPublicTimes = false
+  console.log('PASS past teacher stays on file but both rebooking links require a current public schedule')
   anotherReview = true
   await learner.goto(origin + '/bookings')
   const reviewButtons = learner.getByRole('button', { name: '후기 작성', exact: true })
@@ -443,11 +460,17 @@ async function screenshot(page, name) {
   await learner.getByRole('combobox', { name: '평점', exact: true }).selectOption('2')
   await learner.getByLabel('후기', { exact: true }).fill('첫 번째 수업에만 작성한 후기입니다.')
   await learner.getByRole('button', { name: '닫기', exact: true }).click()
+  await learner.waitForFunction(() => document.activeElement?.textContent === '후기 작성')
+  assert.ok(await reviewButtons.nth(0).evaluate(button => button === document.activeElement))
   await reviewButtons.nth(1).click()
   await learner.getByRole('heading', { name: '두번째 교관 수업 후기' }).waitFor()
   assert.equal(await learner.getByRole('combobox', { name: '평점', exact: true }).inputValue(), '0')
   assert.equal(await learner.getByLabel('후기', { exact: true }).inputValue(), '')
-  await learner.getByRole('button', { name: '닫기', exact: true }).click()
+  await learner.keyboard.press('Escape')
+  await learner.getByRole('dialog').waitFor({state:'hidden'})
+  await learner.waitForFunction(() => document.activeElement?.textContent === '후기 작성')
+  assert.ok(await reviewButtons.nth(1).evaluate(button => button === document.activeElement))
+  console.log('PASS review close and Escape restore focus to the initiating button across two bookings')
   anotherReview = false
   await learner.reload()
   await reviewButtons.first().click()
@@ -493,6 +516,27 @@ async function screenshot(page, name) {
   console.log('PASS admin mail drafts, stale-state handling, manual contact records and non-admin denial')
   await teacher.goto(origin + '/dashboard/instructor/profile')
   await teacher.getByRole('button', { name: '변경사항 저장' }).waitFor()
+  await teacher.getByText(/프로필 공개와 보험 확인이 해제됩니다/).waitFor()
+  const profileViewport = teacher.viewportSize()
+  for (const width of [320, 390, 634, 1280]) {
+    await teacher.setViewportSize({ width, height: 844 })
+    const saveSize = await teacher.getByRole('button', { name: '변경사항 저장' }).boundingBox()
+    assert.ok(saveSize.width > saveSize.height && saveSize.x + saveSize.width <= width, 'save button at ' + width)
+    assert.ok(await teacher.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'profile at ' + width)
+  }
+  await teacher.setViewportSize(profileViewport)
+  assert.equal(await teacher.getByRole('link', { name: '교관센터로 돌아가기' }).getAttribute('href'), '/dashboard/instructor')
+  assert.equal(await teacher.locator('main button[aria-pressed]').count(), 13)
+  for (const name of ['주차', '2종 보통']) {
+    const toggle = teacher.getByRole('button', { name, exact: true })
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true')
+    assert.match(await toggle.innerText(), /✓/)
+    await toggle.click()
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+    assert.doesNotMatch(await toggle.innerText(), /✓/)
+    await toggle.click()
+  }
+  console.log('PASS profile explains reapproval before saving, offers a return and exposes all 13 toggle states')
   assert.equal(await teacher.getByPlaceholder('자격증 또는 관련 등록번호').count(), 0)
   await teacher.getByText(/운전면허번호, 자격증 번호나/).waitFor()
   assert.equal(await teacher.getByLabel('운전연수 관련 보험 확인 (운영자 검토 후 반영)').isDisabled(), true)

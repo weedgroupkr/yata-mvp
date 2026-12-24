@@ -13,6 +13,25 @@ function load(path, extra = {}) {
 const { safeNext, authNext } = load('lib/navigation.ts')
 const { isFutureSlot, koreaToday, hasLessonEnded, bookableSlots, initialSelection, canRequest, missingRequirements } = load('lib/booking-time.ts')
 const { matchesServiceRegion } = load('lib/regions.ts')
+
+test('both dashboards recognize one-to-one and list-shaped lesson records and reviews', () => {
+  const { hasRelatedRecord } = load('lib/booking-relations.ts')
+  for (const record of [null, undefined, [], {}, { id: '' }]) assert.equal(hasRelatedRecord(record), false)
+  for (const record of [{ id: 'saved' }, [{ id: 'saved' }]]) assert.equal(hasRelatedRecord(record), true)
+})
+
+test('authentication describes the intended screen and only resumes a new booking for /book', () => {
+  const { authDestination } = load('lib/navigation.ts')
+  for (const [next, label] of [['/logbook','연수 기록'], ['/bookings','예약 내역'], ['/profile','프로필'], ['/updates','지역 알림']]) {
+    const copy = authDestination(next)
+    assert.ok(copy.login.includes(label))
+    assert.ok(copy.title.includes(label))
+    assert.doesNotMatch(JSON.stringify(copy), /선택한 교관|예약을 계속|선택한 예약/)
+  }
+  assert.match(authDestination('/book?instructor=i').title, /예약을 계속/)
+  assert.doesNotMatch(authDestination('/book-other').title, /예약을 계속/)
+})
+
 test('directory handoff keeps a district but drops a street, landmark, contact or name', () => {
   const { directoryRegion } = load('lib/regions.ts')
   assert.equal(directoryRegion('  성남시   분당구 '), '성남시 분당구')

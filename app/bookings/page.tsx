@@ -1,11 +1,13 @@
 'use client'
 import { delayedRequest } from '@/lib/lesson-inbox'
-import { LocationLink } from '@/components/location-link'
+import { hasRelatedRecord, type RelatedRecord } from '@/lib/booking-relations'
+import { useAccount } from '@/components/navigation'
+import { RebookingLink, useRebooking } from '@/components/rebooking'
 import { AcademyInfo } from '@/components/academy-info'
 import { Suspense, useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { CalendarDays, MapPin, Clock3, Car, BookOpen, RotateCcw } from 'lucide-react'
+import { CalendarDays, MapPin, Clock3, Car, BookOpen } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { supportMailto } from '@/lib/support'
 import { usePageRefresh } from '@/lib/use-page-refresh'
@@ -28,8 +30,8 @@ type Booking = {
   amount: number
   status: 'requested' | 'confirmed' | 'completed' | 'cancelled'
   instructor: { id: string; name: string; vehicle: string } | null
-  reviews: { id: string }[]
-  lesson_logs: { id: string }[]
+  reviews: RelatedRecord
+  lesson_logs: RelatedRecord
 }
 const labels = {
   requested: '예약 요청',
@@ -60,18 +62,19 @@ function Journey({ status }: { status: Booking['status'] }) {
 }
 function BookingCard({
   b,
+  schedule,
   workingId,
   onCancel,
   onReview,
 }: {
   b: Booking
+  schedule?: ReturnType<typeof useRebooking>
   workingId: string | null
   onCancel: (id: string) => void
-  onReview: (b: Booking) => void
+  onReview: (b: Booking, trigger: HTMLButtonElement) => void
 }) {
-  const again = b.instructor
-    ? `/book?instructor=${b.instructor.id}&purpose=${encodeURIComponent(b.lesson_type)}`
-    : '/map'
+  const logged = hasRelatedRecord(b.lesson_logs)
+  const reviewed = hasRelatedRecord(b.reviews)
   return (
     <article className="bookingRow">
       <div className="dateBox">
@@ -102,21 +105,19 @@ function BookingCard({
             예약 취소
           </button>
         )}
-        {b.status === 'completed' && b.lesson_logs.length > 0 && (
+        {b.status === 'completed' && logged && (
           <Link href="/logbook">
             <BookOpen size={15} /> Logbook 보기
           </Link>
         )}
-        {b.status === 'completed' && b.lesson_logs.length === 0 && <small>교관이 Logbook을 작성 중입니다.</small>}
-        {b.status === 'completed' && b.reviews.length === 0 && (
-          <button onClick={() => onReview(b)}>후기 작성</button>
+        {b.status === 'completed' && !logged && <small>교관이 Logbook을 작성 중입니다.</small>}
+        {b.status === 'completed' && !reviewed && (
+          <button onClick={event => onReview(b, event.currentTarget)}>후기 작성</button>
         )}
-        {(b.status === 'completed' || b.status === 'cancelled') && (
-          <LocationLink href={again} scope={b.instructor?.id ?? ''} pickup={b.instructor ? b.pickup_text : ''}>
-            <RotateCcw size={15} /> {b.instructor ? '다시 예약' : '다른 교관 찾기'}
-          </LocationLink>
+        {schedule && (
+          <RebookingLink schedule={schedule} instructor={b.instructor} purpose={b.lesson_type} pickup={b.pickup_text} />
         )}
-        {b.reviews.length > 0 && <small>후기 작성 완료</small>}
+        {reviewed && <small>후기 작성 완료</small>}
         <a href={supportMailto('booking', b.id)}>이 예약 문의</a>
         <BookingHistory key={b.status} bookingId={b.id} />
       </div>
@@ -124,6 +125,9 @@ function BookingCard({
   )
 }
 function BookingsContent() {
+  const { role } = useAccount()
+  const teaching = role === 'instructor'
+  const reviewTrigger = useRef<HTMLButtonElement | null>(null)
   const reviewDialog = useRef<HTMLDialogElement>(null)
   const cancelDialog = useRef<HTMLDialogElement>(null)
   const [cancelling, setCancelling] = useState<Booking | null>(null)
@@ -143,7 +147,10 @@ function BookingsContent() {
     [reviewText, setReviewText] = useState('')
   useEffect(() => {
     if (reviewing) reviewDialog.current?.showModal()
-    else reviewDialog.current?.close()
+    else {
+      if (reviewTrigger.current?.isConnected) reviewTrigger.current.focus()
+      reviewTrigger.current = null
+    }
   }, [reviewing])
   const requestVersion = useRef(0)
   const [checkedAt, setCheckedAt] = useState<number | null>(null),
@@ -199,6 +206,7 @@ function BookingsContent() {
       [bookings],
     ),
     past = useMemo(() => bookings.filter((b) => b.status === 'completed' || b.status === 'cancelled'), [bookings])
+  const schedule = useRebooking(past, role === 'learner')
   async function cancelBooking(id: string) {
     if (workingId || cancelling?.id !== id) return
     setError('')
@@ -218,7 +226,8 @@ function BookingsContent() {
       setWorkingId(null)
     }
   }
-  function openReview(b: Booking) {
+  function openReview(b: Booking, trigger: HTMLButtonElement) {
+    reviewTrigger.current = trigger
     setError('')
     setRating(0)
     setReviewText('')
@@ -281,11 +290,10 @@ function BookingsContent() {
           <span>MY LESSONS</span>
           <h1>내 수업</h1>
           <Link className="textLink" href="/updates">내 소식 · 배차 현황과 지역 알림 →</Link>
-          <p>예약부터 수업 기록, 후기와 재예약까지 관리합니다.</p>
+          <p>{teaching ? '수강생으로 예약한 수업입니다. 담당 수업과 기록은 교관센터에서 관리하세요.' : '예약부터 수업 기록, 후기와 재예약까지 관리합니다.'}</p>
         </div>
-        <Link href="/map" className="primaryBtn">
-          새 교관 찾기
-        </Link>
+        {teaching ? <Link href="/dashboard/instructor#instructor-bookings" className="primaryBtn">담당 수업 관리</Link>
+          : <Link href="/map" className="primaryBtn">새 교관 찾기</Link>}
       </div>
       {created && !refreshError && bookings.some(b => b.status === 'requested') && (
         <div className="panel" style={{ marginBottom: 16 }}>
@@ -318,11 +326,11 @@ function BookingsContent() {
       {!error && !refreshError && bookings.length === 0 && (
         <div className="panel" style={{ textAlign: 'center', padding: 40 }}>
           <CalendarDays size={34} />
-          <h3>아직 수업이 없습니다.</h3>
-          <p>지역에서 방문 가능한 교관을 찾아 첫 연수를 예약해보세요.</p>
-          <Link href="/map" className="primaryBtn">
-            지도에서 교관 찾기
-          </Link>
+          {teaching ? <h3>수강생으로 예약한 수업이 없습니다.</h3> : <>
+            <h3>아직 수업이 없습니다.</h3>
+            <p>지역에서 방문 가능한 교관을 찾아 첫 연수를 예약해보세요.</p>
+            <Link href="/map" className="primaryBtn">지도에서 교관 찾기</Link>
+          </>}
         </div>
       )}
       {active.length > 0 && (
@@ -350,6 +358,7 @@ function BookingsContent() {
           <div className="panel">
             {past.map((b) => (
               <BookingCard
+                schedule={role === 'learner' ? schedule : undefined}
                 key={b.id}
                 b={b}
                 workingId={workingId}
@@ -415,8 +424,8 @@ function BookingsContent() {
           className="reviewModal"
           aria-labelledby="review-title"
           onCancel={(e) => {
-            if (workingId) e.preventDefault()
-            else closeReview()
+            e.preventDefault()
+            if (!workingId) closeReview()
           }}
         >
           <section>

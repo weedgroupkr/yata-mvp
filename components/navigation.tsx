@@ -2,10 +2,11 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { authNext } from '@/lib/navigation'
 import type { ComponentProps, ReactNode } from 'react'
-import { Bell, BookOpen, CalendarDays, Gauge, Home, Search, UserRound } from 'lucide-react'
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { Bell, BookOpen, CalendarDays, Gauge, GraduationCap, Home, Search, UserRound } from 'lucide-react'
+import { Suspense, createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { clearLocations } from '@/lib/location-draft'
 import { supabase } from '@/lib/supabase'
 
@@ -107,6 +108,24 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   return <Account.Provider value={store}>{children}</Account.Provider>
 }
 
+function GuestLinks({ next, mobile = false }: { next?: string | null; mobile?: boolean }) {
+  const suffix = next ? '?next=' + encodeURIComponent(next) : ''
+  if (mobile) return <NavLink href={'/login' + suffix}><UserRound size={19}/><span>MY</span></NavLink>
+  return <>
+    <Link prefetch={false} className="ghostBtn mobileLogin" href={'/login' + suffix}>로그인</Link>
+    <Link prefetch={false} className="primarySmall" href={'/signup' + suffix}>시작하기</Link>
+  </>
+}
+
+function ContextualLinks({ mobile = false }: { mobile?: boolean }) {
+  const path = usePathname()
+  const params = useSearchParams()
+  const next = path === '/updates' ? authNext('/updates?' + params.toString())
+    : path === '/instructor/register' ? path
+      : path === '/login' || path === '/signup' ? authNext(params.get('next')) : null
+  return <GuestLinks next={next} mobile={mobile}/>
+}
+
 export function Header() {
   const { role, loggedIn, isAdmin } = useAccount()
   const [logoutError, setLogoutError] = useState('')
@@ -134,18 +153,15 @@ export function Header() {
           {isAdmin && <NavLink href="/admin/bookings">관리자</NavLink>}
           <NavLink href="/map">교관 찾기</NavLink>
           {!loggedIn && <NavLink href="/partners">학원 제휴</NavLink>}
-          {loggedIn && <NavLink href="/bookings">내 예약</NavLink>}
-          {loggedIn && <NavLink href="/logbook">Logbook</NavLink>}
+          {loggedIn && <NavLink href="/bookings">{role === 'instructor' ? '수강 예약' : '내 예약'}</NavLink>}
+          {loggedIn && <NavLink href="/logbook">{role === 'instructor' ? '수강 기록' : 'Logbook'}</NavLink>}
           {role === 'instructor' && <NavLink href="/dashboard/instructor">교관센터</NavLink>}
           {!loggedIn && <NavLink href="/instructor">교관으로 활동하기</NavLink>}
         </nav>
 
         <div className="navActions">
           {!loggedIn ? (
-            <>
-              <Link prefetch={false} className="ghostBtn mobileLogin" href="/login">로그인</Link>
-              <Link prefetch={false} className="primarySmall" href="/signup">시작하기</Link>
-            </>
+            <Suspense fallback={<GuestLinks/>}><ContextualLinks/></Suspense>
           ) : (
             <>
               <NavLink href="/updates" aria-label="내 소식" className="inboxLink"><Bell size={20} aria-hidden="true"/></NavLink>
@@ -169,15 +185,21 @@ export function BottomNav() {
     <nav className="bottomNav" aria-label="모바일 메뉴">
       <NavLink href="/"><Home size={19}/><span>홈</span></NavLink>
       <NavLink href="/map"><Search size={19}/><span>교관찾기</span></NavLink>
-      {isAdmin ? (<NavLink href="/admin/bookings"><Gauge size={19}/><span>관리자</span></NavLink>) : role === 'instructor' ? (
-        <NavLink href="/dashboard/instructor"><Gauge size={19}/><span>교관센터</span></NavLink>
-      ) : (
+      {isAdmin && <NavLink href="/admin/bookings"><Gauge size={19}/><span>관리자</span></NavLink>}
+      {!loggedIn && <NavLink href="/instructor" aria-label="교관으로 활동하기"><GraduationCap size={19}/><span>교관 안내</span></NavLink>}
+      {role === 'instructor' ? (
+        <NavLink href="/dashboard/instructor"><GraduationCap size={19}/><span>교관센터</span></NavLink>
+      ) : !isAdmin && (
         <NavLink href={loggedIn ? "/bookings" : "/login?next=%2Fbookings"}><CalendarDays size={19}/><span>예약</span></NavLink>
       )}
-      <NavLink href={loggedIn ? "/logbook" : "/login?next=%2Flogbook"}><BookOpen size={19}/><span>기록</span></NavLink>
-      <NavLink href={loggedIn ? (role === 'instructor' ? '/dashboard/instructor/profile' : '/profile') : '/login'}>
-        <UserRound size={19}/><span>MY</span>
+      <NavLink href={loggedIn ? "/logbook" : "/login?next=%2Flogbook"}>
+        <BookOpen size={19}/><span>{role === 'instructor' ? '수강기록' : '기록'}</span>
       </NavLink>
+      {loggedIn ? (
+        <NavLink href={role === 'instructor' ? '/dashboard/instructor/profile' : '/profile'}>
+          <UserRound size={19}/><span>MY</span>
+        </NavLink>
+      ) : <Suspense fallback={<GuestLinks mobile/>}><ContextualLinks mobile/></Suspense>}
     </nav>
   )
 }

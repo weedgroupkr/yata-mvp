@@ -4,9 +4,10 @@ import { formatMinutes } from '@/lib/lesson-minutes'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { LocationLink } from '@/components/location-link'
+import { useAccount } from '@/components/navigation'
+import { RebookingLink, useRebooking } from '@/components/rebooking'
 import { useRouter } from 'next/navigation'
-import { BookOpen, RotateCcw } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 
 type Skill = {
@@ -45,6 +46,8 @@ const skillLabel: Record<string, string> = {
 
 export default function LogbookPage() {
   const router = useRouter()
+  const { role } = useAccount()
+  const teaching = role === 'instructor'
   const [logs, setLogs] = useState<Logbook[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -78,6 +81,7 @@ export default function LogbookPage() {
     load()
   }, [router])
 
+  const schedule = useRebooking(logs, role === 'learner')
   const totalMinutes = useMemo(
     () => logs.reduce((sum, log) => sum + Number(log.minutes || 0), 0),
     [logs],
@@ -119,11 +123,10 @@ export default function LogbookPage() {
         <div>
           <span>YA TA LOGBOOK</span>
           <h1>내 연수 기록</h1>
-          <p>완료한 수업과 다음 연습 목표를 이어서 관리합니다.</p>
+          <p>{teaching ? '수강생으로 받은 연수 기록입니다. 담당 수업 기록은 교관센터에서 확인하세요.' : '완료한 수업과 다음 연습 목표를 이어서 관리합니다.'}</p>
         </div>
-        <Link href="/map" className="primaryBtn">
-          다음 수업 찾기
-        </Link>
+        {teaching ? <Link href="/dashboard/instructor#instructor-bookings" className="primaryBtn">담당 수업 관리</Link>
+          : <Link href="/map" className="primaryBtn">다음 수업 찾기</Link>}
       </div>
 
       <div className="dashStats">
@@ -152,21 +155,15 @@ export default function LogbookPage() {
       {logs.length === 0 ? (
         <section className="panel" style={{ marginTop: 24, textAlign: 'center', padding: 40 }}>
           <BookOpen size={34} />
-          <h3>아직 연수 기록이 없습니다.</h3>
-          <p>수업 완료 후 교관이 Logbook을 작성하면 이곳에 기록됩니다.</p>
-          <Link href="/map" className="primaryBtn">
-            첫 수업 찾기
-          </Link>
+          {teaching ? <h3>수강생으로 받은 연수 기록이 없습니다.</h3> : <>
+            <h3>아직 연수 기록이 없습니다.</h3>
+            <p>수업 완료 후 교관이 Logbook을 작성하면 이곳에 기록됩니다.</p>
+            <Link href="/map" className="primaryBtn">첫 수업 찾기</Link>
+          </>}
         </section>
       ) : (
         <div style={{ display: 'grid', gap: 20, marginTop: 24 }}>
           {logs.map((log) => {
-            const rebookHref = `/book?instructor=${log.instructor_id}${
-              log.booking?.lesson_type
-                ? `&purpose=${encodeURIComponent(log.booking.lesson_type)}`
-                : ''
-            }`
-
             return (
               <section className="panel" key={log.id}>
                 <div
@@ -230,9 +227,10 @@ export default function LogbookPage() {
                       <p>{log.next_goal}</p>
                     </div>
                   )}
-                  {log.instructor ? <LocationLink href={rebookHref} scope={log.instructor_id} pickup={log.booking?.pickup_text || ''} className="primaryBtn" style={{ marginTop: 14 }}>
-                    <RotateCcw size={16} /> 같은 교관과 이어서 연습
-                  </LocationLink> : <Link href="/instructors" className="primaryBtn" style={{marginTop:14}}>다른 교관 찾기</Link>}
+                  {role === 'learner' && (
+                    <RebookingLink schedule={schedule} instructor={log.instructor} purpose={log.booking?.lesson_type}
+                      pickup={log.booking?.pickup_text} logbook />
+                  )}
                 </div>
               </section>
             )

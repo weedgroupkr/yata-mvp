@@ -260,7 +260,12 @@ export default function InstructorRegisterPage() {
             </p>
           </div>
 
+          <p id="registration-role-notice">
+            소비자 계정으로 등록을 완료하면 계정 유형이 교관으로 변경되어 새 수업을 수강생으로 예약할 수 없습니다.
+            기존 예약과 연수 기록은 계속 확인할 수 있습니다.
+          </p>
           <button
+            aria-describedby="registration-role-notice"
             type="submit"
             className="primaryBtn full"
             disabled={loading}
