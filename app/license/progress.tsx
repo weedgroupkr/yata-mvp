@@ -1,0 +1,86 @@
+'use client'
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { BookOpen, ListChecks, Route } from 'lucide-react'
+import { categories, steps, type Category } from '@/lib/license'
+import s from './license.module.css'
+
+type Progress = { category: Category; done: string[]; missed: string[] }
+type Learning = Progress & { update: (patch: Partial<Progress>) => void }
+const key = 'yata:license:v1'
+const initial: Progress = { category: 'second', done: [], missed: [] }
+const Context = createContext<Learning | null>(null)
+
+function readProgress(value: string | null): Progress {
+  if (!value) return initial
+  const data = JSON.parse(value)
+  const missed = Array.isArray(data?.missed) ? data.missed.filter((id: unknown) =>
+    typeof id === 'string' && /^[a-z-]{1,30}$/.test(id)) : []
+  return {
+    category: data?.category === 'first' ? 'first' : 'second',
+    done: steps.filter(step => Array.isArray(data?.done) && data.done.includes(step.id)).map(step => step.id),
+    missed: Array.from(new Set<string>(missed)),
+  }
+}
+
+export function LearningProvider({ children }: { children: ReactNode }) {
+  const [progress, setProgress] = useState(initial)
+  const [temporary, setTemporary] = useState(false)
+  useEffect(() => {
+    try { setProgress(readProgress(localStorage.getItem(key))) }
+    catch { setTemporary(true) }
+  }, [])
+
+  function update(patch: Partial<Progress>) {
+    const next = { ...progress, ...patch }
+    setProgress(next)
+    try {
+      localStorage.setItem(key, JSON.stringify(next))
+      setTemporary(false)
+    } catch { setTemporary(true) }
+  }
+
+  return (
+    <Context.Provider value={{ ...progress, update }}>
+      {children}
+      <p className={s.storage} role="status">{temporary
+        ? '브라우저 저장소를 사용할 수 없어 이 화면을 이용하는 동안만 기록을 유지합니다.'
+        : '면허 종류, 완료한 단계와 오답은 이 브라우저에만 저장됩니다. 같은 브라우저를 쓰는 사람과 기록이 공유됩니다.'}</p>
+    </Context.Provider>
+  )
+}
+
+export function useLearning() {
+  const value = useContext(Context)
+  if (!value) throw Error('LearningProvider missing')
+  return value
+}
+
+export function GuideMenu() {
+  const path = usePathname()
+  const pages = [
+    ['/license', '취득 절차', Route],
+    ['/license/written', '필기 자료', BookOpen],
+    ['/license/practice', '연습 문제', ListChecks],
+  ] as const
+  return <nav className={s.menu} aria-label="운전면허 가이드">
+    {pages.map(([href, label, Icon]) => (
+      <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
+        <Icon size={18} aria-hidden="true" />{label}
+      </Link>
+    ))}
+  </nav>
+}
+
+export function ClassPicker() {
+  const { category, update } = useLearning()
+  return <div className={s.picker} role="group" aria-label="준비할 면허 종류">
+    {(['second','first'] as const).map(id =>
+      <button key={id} type="button" aria-pressed={category === id} onClick={() => update({category: id})}>
+        {categories[id].title}
+      </button>
+    )}
+  </div>
+}

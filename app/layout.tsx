@@ -23,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="siteFooter">
           <div className="container">
             <nav className="legalLinks" aria-label="이용 안내">
+              <Link href="/license" prefetch={false}>운전면허 가이드</Link>
               <Link prefetch={false} href="/support">고객 문의</Link>
               <Link prefetch={false} href="/partners">학원 제휴</Link>
               <Link prefetch={false} href="/academy">학원 센터</Link>

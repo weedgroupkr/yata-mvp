@@ -1,0 +1,65 @@
+'use client'
+
+import Link from 'next/link'
+import { ArrowRight, Check, ChevronDown } from 'lucide-react'
+import { categories, sources, steps, won, writtenExam } from '@/lib/license'
+import { ClassPicker, useLearning } from './progress'
+import { Reference } from './reference'
+import s from './license.module.css'
+
+export function ClassSummary() {
+  const {category} = useLearning()
+  const choice = categories[category]
+  return <section className={s.box}>
+    <h2>어떤 면허를 준비하세요?</h2>
+    <ClassPicker/>
+    <div aria-live="polite">
+      <p><b>{choice.title}</b>으로 승용차와 승차정원 {choice.seats}명 이하의 승합차 등을 운전할 수 있어요. 자동변속기 조건이 붙으면 자동변속기 차량만 운전할 수 있습니다.</p>
+      <dl className={s.stats}>
+        <div><dt>응시 연령</dt><dd>만 18세 이상</dd></div>
+        <div><dt>필기 합격</dt><dd>{choice.passing}점 이상</dd></div>
+      </dl>
+    </div>
+    <Reference href={sources.category}>운전 가능한 차종 전체 보기</Reference>
+  </section>
+}
+
+export function Checklist() {
+  const { category, done, update } = useLearning()
+  const pending = steps.find(step => !done.includes(step.id))
+  return <section className={s.checklist} aria-labelledby="steps-heading">
+    <div className={s.row}>
+      <h2 id="steps-heading">면허 취득 순서</h2>
+      <span role="status">{done.length} / {steps.length} 완료</span>
+    </div>
+    <progress aria-label="면허 취득 준비" value={done.length} max={steps.length}/>
+    <p className={s.next}>{pending ? '다음 단계 · ' + pending.title : '일곱 단계를 모두 마쳤어요.'}</p>
+    <ol>
+      {steps.map((step, index) => {
+        const completed = done.includes(step.id)
+        const hint = step.id === 'written'
+          ? `${writtenExam.count}문항 · ${writtenExam.minutes}분 · ${categories[category].passing}점 이상 합격` : step.hint
+        return <li key={step.id} data-complete={completed}>
+          <label className={s.tick}>
+            <input type="checkbox" aria-label={step.title + ' 완료'} checked={completed}
+              onChange={() => update({ done: completed ? done.filter(id => id !== step.id) : [...done, step.id] })}/>
+            <span aria-hidden="true">{completed ? <Check size={18}/> : index + 1}</span>
+          </label>
+          <details open={index === 0}>
+            <summary>
+              <span><strong>{step.title}</strong><small>{hint}</small></span>
+              <b>{won(step.fee)}</b><ChevronDown size={18} aria-hidden="true"/>
+            </summary>
+            <div className={s.stepBody}>
+              <p>{step.detail}</p>
+              <p><b>준비물</b> {step.bring}</p>
+              <Reference href={step.source}>{step.link}</Reference>
+              {step.id === 'written' && <Link href="/license/written" className={s.inline}>필기 자료 보기 <ArrowRight size={16} aria-hidden="true"/></Link>}
+            </div>
+          </details>
+        </li>
+      })}
+    </ol>
+    {!pending && <Link className={s.inline} href="/map">정식 면허를 받았다면 도로연수 교관 찾기 <ArrowRight size={16} aria-hidden="true"/></Link>}
+  </section>
+}
