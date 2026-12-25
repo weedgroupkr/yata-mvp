@@ -1,0 +1,103 @@
+const assert = require('node:assert/strict')
+
+module.exports = async function verifyLicense(page, origin) {
+  const main = page.getByRole('main')
+  const button = name => main.getByRole('button', { name })
+  const link = name => main.getByRole('link', { name })
+  const fitsScreen = async () => {
+    for (const width of [320, 390, 768, 1024, 1366]) {
+      await page.setViewportSize({ width, height: 844 })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page.url() + ' at ' + width)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
+  await page.goto(origin + '/')
+  const entry = page.getByRole('navigation', { name: '운전면허 준비' })
+  assert.deepEqual(await entry.getByRole('link').evaluateAll(links => links.map(a => a.pathname)),
+    ['/license', '/license/written', '/license/practice'])
+  await fitsScreen()
+  await entry.getByRole('link', { name: '면허 따는 법' }).click()
+  await page.waitForURL('**/license')
+  await main.getByText('86,000원').waitFor()
+  await main.getByText('60점 이상', { exact: true }).waitFor()
+  await button('1종 보통').click()
+  await main.getByText(/40문항 · 40분 · 70점 이상/).waitFor()
+  const checks = main.getByRole('checkbox')
+  assert.equal(await checks.count(), 7)
+  await checks.first().check()
+  await main.getByText(/다음 단계 · 신체검사/).waitFor()
+  await page.reload()
+  await main.getByText('1 / 7 완료').waitFor()
+  assert.equal(await button('1종 보통').getAttribute('aria-pressed'), 'true')
+  assert.equal(await link(/정식 면허를 받았다면/).count(), 0)
+  for (let i = 1; i < 7; i++) await checks.nth(i).check()
+  await link(/정식 면허를 받았다면/).waitFor()
+  await checks.last().uncheck()
+  await link(/정식 면허를 받았다면/).waitFor({ state: 'detached' })
+  await main.getByText('학과시험(필기)', { exact: true }).click()
+  await fitsScreen()
+  await link('필기 자료 보기').click()
+  await page.waitForURL('**/license/written')
+  const score = value => main.getByRole('definition').filter({ hasText: value + '점 이상' })
+  await score(70).waitFor()
+  await button('2종 보통').click()
+  await score(60).waitFor()
+  await fitsScreen()
+  assert.equal(await main.locator('article li').count(), 12)
+  for (const [title, path] of [['한국어 문제은행', 'Kor'], ['동영상 문제', 'MovieList'], ['외국어 문제은행', 'EngList']]) {
+    const item = link(new RegExp('^' + title))
+    const url = new URL(await item.getAttribute('href'))
+    assert.equal(url.origin, 'https://www.safedriving.or.kr')
+    assert.ok(url.pathname.endsWith('selectSubExamBoard' + path + '.do'))
+    assert.equal(await item.getAttribute('target'), '_blank')
+    assert.equal(await item.getAttribute('rel'), 'noreferrer')
+  }
+  await page.emulateMedia({ media: 'print' })
+  await score(70).waitFor()
+  await score(60).waitFor()
+  assert.equal(await button(/PDF 저장/).count(), 0)
+  const pdf = await page.pdf({ format: 'A4', printBackground: true, margin: { top: '14mm', bottom: '14mm', left: '14mm', right: '14mm' } })
+  assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length, 1, 'notes fit on one sheet')
+  await page.emulateMedia({ media: 'screen' })
+  console.log('PASS license checklist, class thresholds, official resources and printable study sheet at five widths')
+
+  await link('연습 문제 풀기').click()
+  await button(/전체 12문제/).click()
+  await button(/횡단보도 바로 위/).click()
+  await main.getByText('정답은 2번입니다.').waitFor()
+  assert.ok(await button(/정지선 앞에/).isDisabled())
+  await fitsScreen()
+  await page.reload()
+  await button('오답만 풀기 (1)').click()
+  await button(/정지선 앞에/).click()
+  await button('결과 보기').click()
+  await main.getByText('1문제 중 1문제를 맞혔어요').waitFor()
+  assert.ok(await button('오답만 풀기 (0)').isDisabled())
+  await button(/전체 12문제/).click()
+  const answers = [1, 0, 2, 1, 2, 0, 0, 2, 1, 2, 0, 1]
+  const round = main.getByRole('region', { name: '문제 풀이' })
+  for (const [i, answer] of answers.entries()) {
+    await round.getByRole('button').nth(answer).click()
+    await round.getByText('정답입니다.').waitFor()
+    await round.getByRole('link', { name: /도로교통법/ }).waitFor()
+    await button(i === answers.length - 1 ? '결과 보기' : '다음 문제').click()
+  }
+  await main.getByText('12문제 중 12문제를 맞혔어요').waitFor()
+  await page.reload()
+  assert.ok(await button('오답만 풀기 (0)').isDisabled())
+  console.log('PASS license practice, persistent mistakes, answer locking, explanations and review')
+
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'yata:license:v1') throw new Error('storage quota')
+      return set.call(this, key, value)
+    }
+  })
+  await page.goto(origin + '/license')
+  await main.getByText('6 / 7 완료').waitFor()
+  await checks.first().uncheck()
+  await main.getByText(/브라우저 저장소를 사용할 수 없어/).waitFor()
+  await main.getByText('5 / 7 완료').waitFor()
+  console.log('PASS license checklist remains usable without browser storage')
+}

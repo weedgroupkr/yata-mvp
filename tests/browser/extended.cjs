@@ -132,6 +132,10 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     }, undefined, { timeout: 10000 })
   }
   try {
+    const study = await session()
+    await require('./license.cjs')(study.page, origin)
+    assert.equal(study.state.calls.filter(c => c.method !== 'GET').length, 0)
+    await study.page.context().close()
     const { page: guest, state: guestState } = await session()
     for (const path of ['/bookings', '/logbook', '/dashboard/instructor', '/admin/bookings', '/admin/instructors', '/admin/academies']) {
       await guest.goto(origin + path)

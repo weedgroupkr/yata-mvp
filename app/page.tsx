@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import {
   ArrowRight, ArrowLeftRight, Bell, BookOpen, CalendarCheck, CarFront, ChevronDown,
-  CircleParking, MapPin, MoonStar, Route, Search, TrafficCone, Waypoints,
+  CircleParking, IdCard, MapPin, MoonStar, Route, Search, TrafficCone, Waypoints,
 } from 'lucide-react'
 import { InstructorCard } from '@/components/instructor-card'
 import { DirectoryLink } from '@/components/directory-link'
@@ -94,6 +94,15 @@ export default function HomePage() {
           <InterestLink address={region} purpose={purpose} className={styles.alertLink}/>
         </div>
       </div>
+    </section>
+
+    <section className={'container ' + styles.license} aria-labelledby="license-title">
+      <div><IdCard size={26} aria-hidden="true"/><h2 id="license-title">운전면허를 준비 중이세요?</h2></div>
+      <nav aria-label="운전면허 준비">
+        <Link prefetch={false} href="/license">면허 따는 법</Link>
+        <Link prefetch={false} href="/license/written">필기 자료</Link>
+        <Link prefetch={false} href="/license/practice">연습 문제 <ArrowRight size={16} aria-hidden="true"/></Link>
+      </nav>
     </section>
 
     <section className={'container ' + styles.section} aria-labelledby="lesson-title">
