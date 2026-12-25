@@ -59,6 +59,22 @@ export function makeExam(items: Item[]) {
     sample(items.filter(q => rule(q) === group), group.count).map(q => q.id))
 }
 
+// A learner without WMV playback can take a different five-point video question.
+export function replaceMovie(items: Item[], r: Round): Round {
+  const id = r.ids[r.index]
+  const current = items[id - 1]
+  if (r.done || !r.deadline || current?.video?.format !== 'WMV' || r.selections[id]?.length) return r
+  const [next] = sample(items.filter(q => q.video?.format === 'MP4' && !r.ids.includes(q.id)), 1)
+  if (!next) return r
+  const selections = { ...r.selections }
+  delete selections[id]
+  return { ...r, ids: r.ids.map(n => n === id ? next.id : n), selections }
+}
+
+export function isAnswered(q: Item, r: Round) {
+  return r.selections[q.id]?.length === q.answers.length
+}
+
 export function choose(current: number[], number: number, limit: number) {
   if (current.includes(number)) return current.filter(i => i !== number)
   if (limit === 1) return [number]
@@ -77,6 +93,7 @@ export type Round = {
   deadline: number | null
   target: number
   done: boolean
+  timedOut?: boolean
 }
 export type Progress = {
   last: Record<number, boolean>
@@ -105,11 +122,13 @@ export function readProgress(raw: string | null, items: Item[]): Progress {
   if (r && ids(r.ids) && r.ids.length > 0 && r.ids.length <= 40 &&
     Number.isInteger(r.index) && validId(r.ids[r.index]) && typeof r.done === 'boolean' &&
     validTarget(r.target) && ids(r.checked) && r.checked.every(id => r.ids.includes(id)) &&
-    (r.deadline === null || (r.ids.length === 40 && Number.isSafeInteger(r.deadline) && r.deadline > 0)) &&
+    (r.deadline === null || (r.ids.length === 40 && Number.isSafeInteger(r.deadline) && r.deadline > 0 &&
+      r.checked.length === 0 && blueprint.every(b => r.ids.filter(id => rule(items[id - 1]) === b).length === b.count))) &&
     r.selections && typeof r.selections === 'object' && r.ids.every(id => {
       const choices = r.selections[id] ?? []
       const q = items[id - 1]
       return Array.isArray(choices) && new Set(choices).size === choices.length &&
+        (!r.checked.includes(id) || choices.length === q.answers.length) &&
         choices.length <= q.answers.length && choices.every(i => Number.isInteger(i) && q.choices[i - 1])
     })) round = r
   return { last, saved, round, scores }
@@ -118,20 +137,25 @@ export function readProgress(raw: string | null, items: Item[]): Progress {
 export function summary(items: Item[], r: Round) {
   const questions = r.ids.map(id => items[id - 1])
   const wrong = questions.filter(q => !matches(q, r.selections[q.id]))
+  const incomplete = wrong.filter(q => !isAnswered(q, r))
   const score = questions.reduce((sum, q) =>
     sum + (matches(q, r.selections[q.id]) ? (rule(q)?.points ?? 0) : 0), 0)
-  return { questions, wrong, score, correct: questions.length - wrong.length }
+  return { questions, wrong, incomplete, score, correct: questions.length - wrong.length }
 }
 
-export function finish(progress: Progress, items: Item[]): Progress {
+export function finish(progress: Progress, items: Item[], timedOut = false): Progress {
   const r = progress.round
   if (!r || r.done) return progress
   const { questions, score } = summary(items, r)
   const last = { ...progress.last }
-  for (const q of questions) last[q.id] = matches(q, r.selections[q.id])
+  // Blank / partial responses score zero in the mock, but don't erase an earlier
+  // correct answer or count an unseen question as studied.
+  for (const q of questions) {
+    if (isAnswered(q, r)) last[q.id] = matches(q, r.selections[q.id])
+  }
   return {
     ...progress,
-    round: { ...r, done: true },
+    round: { ...r, done: true, timedOut },
     last,
     scores: r.deadline ? [...progress.scores, { score, target: r.target }].slice(-5) : progress.scores,
   }

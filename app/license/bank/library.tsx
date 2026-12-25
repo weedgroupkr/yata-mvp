@@ -15,7 +15,7 @@ export const initialBrowse: Browse = { filter: '전체', type: '모든 유형', 
 export function Library({ items, progress, start, clear, browse, setBrowse }: {
   items: Item[]
   progress: Progress
-  start: (ids: number[], timed?: boolean) => void
+  start: (ids: number[], timed?: boolean, origin?: string) => void
   clear: () => void
   browse: Browse
   setBrowse: (next: Browse) => void
@@ -26,10 +26,9 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
   const { last, saved, scores } = progress
   const attempted = Object.keys(last).length
   const correct = Object.values(last).filter(Boolean).length
-  const pct = Math.floor(correct / items.length * 100)
+  const pct = Math.round(correct / items.length * 1000) / 10
   const unseen = items.filter(q => last[q.id] === undefined)
   const wrong = items.filter(q => last[q.id] === false)
-  const counts = [items.length, unseen.length, wrong.length, saved.length]
   const next = unseen.length ? unseen : wrong
   const groups = types.map(type => {
     const questions = items.filter(q => kind(q.id) === type)
@@ -38,15 +37,23 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
     return { type, missed, fresh, size: questions.length, right: questions.length - fresh.length - missed.length }
   })
   const priority = groups.reduce((a,b) => a.missed.length >= b.missed.length ? a : b)
-  const filtered = search(items.filter(q => (type === '모든 유형' || type === kind(q.id)) &&
-    (filter === '전체' || (filter === '오답' && last[q.id] === false) ||
-      (filter === '미학습' && last[q.id] === undefined) || (filter === '저장' && saved.includes(q.id)))), text)
+  const pool = search(items.filter(q => type === '모든 유형' || type === kind(q.id)), text)
+  const bookmarks = new Set(saved)
+  const results = {
+    전체: pool,
+    미학습: pool.filter(q => last[q.id] === undefined),
+    오답: pool.filter(q => last[q.id] === false),
+    저장: pool.filter(q => bookmarks.has(q.id)),
+  }
+  const filtered = results[filter]
   const currentPage = Math.min(page, Math.max(0,Math.ceil(filtered.length / 10) - 1))
   const slice = filtered.slice(currentPage * 10, currentPage * 10 + 10)
   const reset = () => setBrowse(initialBrowse)
   const setPage = (page: number) => {
     setBrowse({ ...browse, page })
-    document.getElementById('bank-title')?.scrollIntoView({ block: 'start' })
+    const title = document.getElementById('bank-title')
+    title?.focus({preventScroll:true})
+    title?.scrollIntoView({ block: 'start', behavior: 'instant' })
   }
   const ids = (rows: Item[]) => rows.map(q => q.id)
 
@@ -54,7 +61,7 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
     <header className={s.intro}>
       <div>
         <span className={g.eyebrow}><LibraryBig size={16} aria-hidden="true"/>한국도로교통공단 · {bankEffective} 시행</span>
-        <h1>운전면허 문제은행</h1>
+        <h1 id="bank-home" tabIndex={-1}>운전면허 문제은행</h1>
         <p>1·2종 보통, 대형·특수 공통 자료입니다. 10문제씩 익히고 오답을 다시 풀어 보세요.</p>
       </div>
       <ClassPicker/>
@@ -83,11 +90,12 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
       </section>
       <section className={s.mock}>
         <h2><Clock3 size={22} aria-hidden="true"/>40분 모의고사</h2>
-        <p>5가지 유형에서 40문제를 섞어 출제합니다. {categories[category].title}의 기준은 {categories[category].passing}점입니다.</p>
-        <div className={s.history}>
-          {scores.length ? <><span>최근 점수</span>{scores.map((r,i) =>
-            <span key={i} title={'응시 기준 ' + r.target + '점'}>{r.score}점</span>)}</> : '제출한 뒤에 정답과 해설을 확인할 수 있어요.'}
-        </div>
+        <p>5개 유형 40문제 · {categories[category].title} 기준은 {categories[category].passing}점입니다.</p>
+        <p className={s.timing}>화면을 닫아도 시간이 흐르며 40분 뒤 자동 제출됩니다.</p>
+        {scores.length > 0 && <div className={s.history}>
+          <span>최근 점수</span>{[...scores].reverse().map((r,i) =>
+            <span key={i}>{r.target === categories.first.passing ? '1종' : '2종'} {r.score}점</span>)}
+        </div>}
         <button className={g.primary} type="button" onClick={() => start(makeExam(items), true)}>
           모의고사 시작 <ArrowRight size={17} aria-hidden="true"/>
         </button>
@@ -117,13 +125,13 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
     </details>
     <details className={s.info}>
       <summary>모의고사 구성과 채점 방법</summary>
-      <p>야타 모의고사는 100점 만점입니다. 복수정답은 두 보기를 모두 맞혀야 점수를 받습니다. 시간 종료 시 자동 제출되며 미응답은 오답으로 기록됩니다. 공단 영상은 새 창에서 확인하며 시간은 계속 흐릅니다.</p>
+      <p>야타 모의고사는 100점 만점입니다. 복수정답은 두 보기를 모두 맞혀야 점수를 받습니다. 미완료 문항은 0점이며 기존 학습 기록은 유지됩니다. 영상 재생 중에도 시간이 흐릅니다.</p>
       <ul>{blueprint.map(b => <li key={b.type + b.answers}>{b.type}{b.type === '문장형' && ' ' + b.answers + '답'} · {b.count}문제 × {b.points}점</li>)}</ul>
-      <p>최근 모의고사 5회의 점수가 표시됩니다. 연습 점수로 실제 시험 합격을 보장할 수 없습니다.</p>
+      <p>같은 브라우저에서 다시 열면 이어서 풀 수 있습니다. 여러 탭은 한 회차를 공유합니다. 최근 5회 점수가 최신순으로 표시됩니다. 실제 시험 결과와 다를 수 있습니다.</p>
     </details>
     <section className={s.library} aria-labelledby="bank-title">
       <div className={s.row}>
-        <h2 id="bank-title">문제 찾아보기</h2>
+        <h2 id="bank-title" tabIndex={-1}>문제 찾아보기</h2>
         <span aria-live="polite">{filtered.length.toLocaleString('ko-KR')}문제</span>
       </div>
       <div className={s.filters}>
@@ -137,9 +145,11 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
         </select>
       </div>
       <div className={s.tabs} role="group" aria-label="학습 상태">
-        {lists.map((t,i) => <button key={t} type="button" aria-pressed={filter === t}
-          onClick={() => setBrowse({ ...browse, filter: t, page: 0 })}>{t} <span>{counts[i]}</span></button>)}
+        {lists.map(t => <button key={t} type="button" aria-pressed={filter === t}
+          onClick={() => setBrowse({ ...browse, filter: t, page: 0 })}>{t} <span>{results[t].length}</span></button>)}
       </div>
+      {!!slice.length && (text || type !== '모든 유형' || filter !== '전체') &&
+        <button type="button" className={s.batch} onClick={reset}>검색·필터 초기화</button>}
       {!slice.length ? <div className={s.empty}>
         <p>{text || type !== '모든 유형' ? '일치하는 문제가 없습니다.' :
           filter === '저장' ? '문제를 풀 때 책갈피를 누르면 여기에 모입니다.' :
@@ -147,14 +157,14 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
         <button type="button" className={g.secondary} onClick={reset}>전체 문제 보기</button>
       </div> : <>
         <div className={s.row}>
-          <button type="button" className={g.inline + ' ' + s.batch} onClick={() => start(ids(slice))}>
+          <button type="button" className={g.inline + ' ' + s.batch} onClick={() => start(ids(slice), false, 'bank-title')}>
             이 목록 {slice.length}문제 풀기 <ArrowRight size={16} aria-hidden="true"/>
           </button>
-          <button type="button" className={s.batch} onClick={() => start(ids(sample(filtered,10)))}>무작위 풀기</button>
+          <button type="button" className={s.batch} onClick={() => start(ids(sample(filtered,10)), false, 'bank-title')}>무작위 풀기</button>
         </div>
         <ol className={s.catalog}>
           {slice.map(q => <li key={q.id}>
-            <button type="button" onClick={() => start([q.id])}>
+            <button id={'bank-item-' + q.id} type="button" onClick={() => start([q.id], false, 'bank-item-' + q.id)}>
               <b>{q.id}번</b>
               <span><small>{kind(q.id)} · {q.answers.length}개 선택 {saved.includes(q.id) && <Bookmark size={13} aria-label="저장됨"/>}</small>
                 <span>{q.prompt}</span></span>
@@ -169,7 +179,7 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
         </div>
       </>}
     </section>
-    {(attempted > 0 || saved.length > 0) && (clearing ? <div className={s.confirm}>
+    {(attempted > 0 || saved.length > 0 || scores.length > 0) && (clearing ? <div className={s.confirm}>
       <p>이 브라우저의 공단 문제은행 진도, 오답, 저장 문제와 모의고사 점수를 모두 지울까요? 지운 기록은 복구할 수 없습니다.</p>
       <div className={s.buttons}>
         <button type="button" className={g.secondary} onClick={() => setClearing(false)}>취소</button>

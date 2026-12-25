@@ -76,16 +76,49 @@ test('balanced 40 item exams score 100, preserve partial and missing answers and
     assert.equal(bank.summary(items,round).score,100)
     delete selections[ids[0]]
     selections[ids[17]] = selections[ids[17]].slice(0,1)
-    const resumed = bank.readProgress(JSON.stringify({ ...bank.emptyProgress,round }),items)
+    const resumed = bank.readProgress(JSON.stringify({ ...bank.emptyProgress, last: { [ids[0]]: true }, round }),items)
     assert.equal(resumed.round.index,3)
     assert.equal(bank.summary(items,resumed.round).score,95)
+    assert.deepEqual(Array.from(bank.summary(items,resumed.round).incomplete,q=>q.id),[ids[0],ids[17]])
     const result = bank.finish(resumed,items)
-    assert.equal(result.last[ids[0]],false)
-    assert.equal(result.last[ids[17]],false)
+    assert.equal(result.last[ids[0]],true)
+    assert.equal(result.last[ids[17]],undefined)
     assert.equal(result.last[ids[1]],true)
     assert.equal(bank.finish(result,items).scores.length,1)
     assert.equal(result.scores[0].score,95)
   }
+})
+
+test('video replacement keeps exam time, weight and prior answers, only before answering WMV', () => {
+  const ids = bank.makeExam(items)
+  ids[39] = 966
+  const r = { ids, index:39, selections:{ [ids[0]]:[2], 966:[] }, checked:[], deadline:55555, done:false, target:60 }
+  const next = bank.replaceMovie(items,r)
+  assert.equal(next.deadline, r.deadline)
+  assert.deepEqual(next.ids.slice(0,39), ids.slice(0,39))
+  assert.equal(items[next.ids[39]-1].video.format,'MP4')
+  assert.equal(bank.rule(items[next.ids[39]-1]).points, 5)
+  assert.deepEqual(next.selections[ids[0]], [2])
+  assert.ok(!next.selections[966])
+  assert.equal(bank.replaceMovie(items,next),next)
+  for (const patch of [{ done:true },{ index:0 },{ deadline:null },{ selections:{966:[1]} }]) {
+    const locked = { ...r, ...patch }
+    assert.equal(bank.replaceMovie(items,locked),locked)
+  }
+  assert.ok(bank.readProgress(JSON.stringify({ round:next }),items).round)
+  assert.equal(bank.readProgress(JSON.stringify({ round:{ ...r, checked:[966] } }),items).round,null)
+})
+
+test('an empty timed-out round scores zero once without writing false mistakes', () => {
+  const round = { ids:bank.makeExam(items), selections:{}, checked:[], target:60, deadline:100, index:1, done:false }
+  const progress = { ...bank.emptyProgress, round, saved:[932], last:{1:true,2:false},
+    scores:[60,70,80,90,100].map(score=>({score,target:60})) }
+  const end = bank.finish(progress, items, true)
+  assert.deepEqual(Object.entries(end.last),Object.entries(progress.last))
+  assert.deepEqual(end.saved,[932])
+  assert.deepEqual(Array.from(end.scores,s=>s.score),[70,80,90,100,0])
+  assert.equal(end.round.timedOut,true)
+  assert.equal(bank.finish(end,items),end)
 })
 
 test('malformed or stale round data cannot address a nonexistent question', () => {

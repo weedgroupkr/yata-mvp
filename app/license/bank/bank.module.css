@@ -7,6 +7,8 @@
 .intro { margin: 32px 0 24px; }
 .intro > [role=group] { width: 248px; flex-shrink: 0; }
 .intro h1 { font-size: clamp(30px, 4vw, 42px); }
+.intro h1, .catalog button { scroll-margin-top: 96px; }
+.intro h1:focus, .library h2:focus { outline: none; }
 .panels { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
 .progress, .mock { border-radius: 24px; padding: 27px 30px; display: flex; flex-direction: column; align-items: flex-start; }
 .progress { background: #124b47; color: white; }
@@ -26,6 +28,7 @@
 .mock { background: #fff3e7; }
 .mock h2 svg { color: var(--orange); }
 .panels .mock p { margin-top: 14px; color: #574d43; }
+.panels .mock .timing { font-size: 14px; margin: 6px 0 12px; }
 .mock > button { margin-top: auto; }
 .history { margin: 12px 0 20px; flex-wrap: wrap; gap: 6px; color: #69513d; font-size: 14px; }
 .history span + span { background: white; border-radius: 8px; padding: 3px 7px; color: #793313; font-weight: 700; }
@@ -62,6 +65,8 @@
 .study > .row { min-height: 44px; }
 .study > progress { margin-top: 6px; }
 .timer { font-size: 17px; font-variant-numeric: tabular-nums; }
+.examTools { display: flex; align-items: center; gap: 18px; }
+.examTools .batch { font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .timer[data-urgent=true] { color: var(--orange); }
 .card, .result { padding: 22px 32px 28px; border: 1px solid var(--border); border-radius: 22px; }
 .save { gap: 5px; }
@@ -76,6 +81,9 @@
 .movie { margin-block: 14px; background: #eff7f3; border-radius: 12px; padding: 8px 18px; }
 .movie a { font-weight: 700; color: var(--green); min-height: 42px; width: fit-content; }
 .movie p { font-size: 14px; }
+.movie video { display: block; width: 100%; max-height: 45vh; aspect-ratio: 16 / 9; margin: 10px 0; background: #101d22; border-radius: 10px; }
+.movie button { margin: 4px 0 8px; }
+.movie button:disabled { cursor: default; opacity: .65; }
 .card .hint { font-size: 14px; color: var(--green); margin: 18px 0 10px; font-weight: 600; }
 .options { display: grid; gap: 9px; }
 .options button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px; border: 1px solid #cad7d7; background: white; color: #20383d; line-height: 1.6; font-size: 16px; border-radius: 14px; }
@@ -97,6 +105,23 @@
 .controls button { min-width: 120px; }
 .confirm .buttons, .result .buttons { margin-top: 16px; }
 .result h1 { font-size: clamp(24px,4vw,35px); }
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 18px 0 12px; }
+.totals span, .numbers button[data-mark=blank] { background: #f0f3f4; color: #44585c; }
+.totals span { border-radius: 12px; padding: 10px 0; text-align: center; font-size: 14px; font-weight: 600; }
+.totals span:first-child { color: #115d4c; background: #e4f6ee; }
+.totals span:nth-child(2) { color: #9f3512; background: #fff2eb; }
+.totals b { display: block; font-size: 22px; margin-top: 4px; }
+.dialog { box-sizing: border-box; width: min(440px, 100% - 28px); margin: auto; padding: 16px 22px 22px; background: #fff; color: var(--ink); border: 0; border-radius: 20px; max-height: calc(100dvh - 28px); overscroll-behavior: contain; }
+.dialog::backdrop { background: rgb(5 26 28 / 54%); }
+.dialog .dismiss { display: grid; place-items: center; width: 44px; height: 44px; border: none; border-radius: 50%; color: var(--ink); background: #f0f4f4; }
+.dialog h2 { margin: 12px 0 8px; font-size: 22px; }
+.dialog p { font-size: 15px; }
+.dialog .buttons { margin-top: 20px; display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; }
+.dialog .buttons button { padding-inline: 4px; }
+.missing { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; max-height: min(200px,30dvh); overflow: auto; margin-top: 14px; padding: 3px; overscroll-behavior: contain; }
+.missing button { border: 1px solid #a1bab6; border-radius: 10px; min-height: 44px; color: var(--green); background: #f2f8f7; font-weight: bold; }
+.missing button:hover { background: #ddf0e7; }
+.study button, .result button { scroll-margin-block: 125px 85px; }
 .result .buttons + h2 { margin: 28px 0 6px; font-size: 21px; }
 .numbers { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 6px; margin: 14px 0; }
 .numbers button { min-height: 44px; border-radius: 10px; background: white; color: var(--ink); border: 1px solid #bacdcb; display: flex; align-items: center; justify-content: center; gap: 3px; font-weight: 700; }
@@ -136,7 +161,7 @@
   .stats { margin: 10px 0 16px; }
   .stats strong { font-size: 22px; }
   .ring { width: 77px; height: 77px; }
-  .ring > span { width: 65px; height: 65px; }
+  .ring > span { width: 65px; height: 65px; font-size: 16px; }
   .panels .mock p { margin-top: 7px; }
   .history { margin: 7px 0 12px; }
   .mock > button { width: 100%; }
@@ -160,7 +185,16 @@
   .explain { padding: 14px; }
 }
 @media (max-width: 370px) {
+  .dialog { padding: 12px 14px 16px; }
+  .study > .row { font-size: 14px; gap: 4px; }
+  .examTools { gap: 10px; }
+  .examTools .timer { font-size: 15px; gap: 4px; }
   .tabs button span { display: block; }
   .progress .buttons svg { display: none; }
   .controls button { padding-inline: 6px; }
+}
+@media (max-height: 460px) {
+  .dialog { padding-block: 8px 12px; }
+  .dialog h2, .dialog .buttons, .missing { margin-top: 5px; }
+  .missing { max-height: 50px; }
 }
