@@ -14,7 +14,7 @@ module.exports = async function verifyLicense(page, origin) {
   await page.goto(origin + '/')
   const entry = page.getByRole('navigation', { name: '운전면허 준비' })
   assert.deepEqual(await entry.getByRole('link').evaluateAll(links => links.map(a => a.pathname)),
-    ['/license', '/license/written', '/license/practice'])
+    ['/license', '/license/written', '/license/bank'])
   await fitsScreen()
   await entry.getByRole('link', { name: '면허 따는 법' }).click()
   await page.waitForURL('**/license')

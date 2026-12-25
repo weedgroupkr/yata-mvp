@@ -101,7 +101,7 @@ export default function HomePage() {
       <nav aria-label="운전면허 준비">
         <Link prefetch={false} href="/license">면허 따는 법</Link>
         <Link prefetch={false} href="/license/written">필기 자료</Link>
-        <Link prefetch={false} href="/license/practice">연습 문제 <ArrowRight size={16} aria-hidden="true"/></Link>
+        <Link prefetch={false} href="/license/bank">문제은행 <ArrowRight size={16} aria-hidden="true"/></Link>
       </nav>
     </section>
 

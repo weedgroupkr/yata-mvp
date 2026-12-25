@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpen, ListChecks, Route } from 'lucide-react'
+import { BookOpen, LibraryBig, ListChecks, Route } from 'lucide-react'
 import { categories, steps, type Category } from '@/lib/license'
 import s from './license.module.css'
 
@@ -47,7 +47,7 @@ export function LearningProvider({ children }: { children: ReactNode }) {
       {children}
       <p className={s.storage} role="status">{temporary
         ? '브라우저 저장소를 사용할 수 없어 이 화면을 이용하는 동안만 기록을 유지합니다.'
-        : '면허 종류, 완료한 단계와 오답은 이 브라우저에만 저장됩니다. 같은 브라우저를 쓰는 사람과 기록이 공유됩니다.'}</p>
+        : '면허 종류, 학습 진도, 저장 문제, 오답과 최근 점수는 이 브라우저에만 저장됩니다. 같은 브라우저를 쓰는 사람과 기록이 공유됩니다.'}</p>
     </Context.Provider>
   )
 }
@@ -63,6 +63,7 @@ export function GuideMenu() {
   const pages = [
     ['/license', '취득 절차', Route],
     ['/license/written', '필기 자료', BookOpen],
+    ['/license/bank', '문제은행', LibraryBig],
     ['/license/practice', '연습 문제', ListChecks],
   ] as const
   return <nav className={s.menu} aria-label="운전면허 가이드">

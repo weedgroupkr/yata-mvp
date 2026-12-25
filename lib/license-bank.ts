@@ -1,0 +1,146 @@
+// Public Korean ordinary, large and special vehicle exam bank. IDs match the PDF.
+export const edition = '20261130'
+export const bankPath = '/bank/' + edition + '/'
+export const bankSize = 1136
+export const bankStorage = 'yata:bank:' + edition
+export const types = ['문장형', '사진형', '일러스트형', '안전표지형', '동영상형'] as const
+export type Kind = typeof types[number]
+export type Figure = { file: string; width: number; height: number }
+export type Item = {
+  id: number; page: number; prompt: string; choices: string[]; answers: number[]
+  explanation: string; context?: string[]; figure?: Figure; notes?: Figure[]
+  video?: { post: number; file: string; part: number; format: 'MP4' | 'WMV' }
+}
+export function kind(id: number): Kind {
+  if (id <= 680 || id > 1000) return types[0]
+  if (id <= 780) return types[1]
+  if (id <= 865) return types[2]
+  if (id <= 965) return types[3]
+  return types[4]
+}
+
+// YATA practice distribution. Always show the scoring rules before starting.
+export const blueprint = [
+  { type: types[0], answers: 1, count: 17, points: 2 },
+  { type: types[0], answers: 2, count: 4, points: 3 },
+  { type: types[1], answers: 2, count: 6, points: 3 },
+  { type: types[2], answers: 2, count: 7, points: 3 },
+  // #931 is a two-answer sign. The section has one weight for either format.
+  { type: types[3], answers: null, count: 5, points: 2 },
+  { type: types[4], answers: 1, count: 1, points: 5 },
+]
+export function rule(q: Item) {
+  return blueprint.find(s => s.type === kind(q.id) && (s.answers === null || s.answers === q.answers.length))
+}
+
+export function validateBank(items: Item[]) {
+  if (!Array.isArray(items) || items.length !== bankSize ||
+    items.some((q,i) => q?.id !== i + 1 || !q.prompt || !Array.isArray(q.choices) ||
+      !Array.isArray(q.answers) || ![1,2].includes(q.answers.length) || !rule(q) ||
+      q.answers.some(a => !Number.isInteger(a) || !q.choices[a - 1]))) {
+    throw Error('Unexpected question bank')
+  }
+  return items
+}
+
+export function sample<T>(input: T[], count: number) {
+  const pool = input.slice()
+  for (let i = 0; i < Math.min(pool.length, count); i++) {
+    const j = i + Math.floor(Math.random() * (pool.length - i))
+    const swap = pool[i]
+    pool[i] = pool[j]
+    pool[j] = swap
+  }
+  return pool.slice(0, count)
+}
+
+export function makeExam(items: Item[]) {
+  return blueprint.flatMap(group =>
+    sample(items.filter(q => rule(q) === group), group.count).map(q => q.id))
+}
+
+export function choose(current: number[], number: number, limit: number) {
+  if (current.includes(number)) return current.filter(i => i !== number)
+  if (limit === 1) return [number]
+  return current.length < limit ? [...current, number] : current
+}
+
+export function matches(q: Item, choices: number[] = []) {
+  return choices.length === q.answers.length && q.answers.every(n => choices.includes(n))
+}
+
+export type Round = {
+  ids: number[]
+  index: number
+  selections: Record<number, number[]>
+  checked: number[]
+  deadline: number | null
+  target: number
+  done: boolean
+}
+export type Progress = {
+  last: Record<number, boolean>
+  saved: number[]
+  round: Round | null
+  scores: { score: number; target: number }[]
+}
+export const emptyProgress: Progress = { last: {}, saved: [], round: null, scores: [] }
+
+export function readProgress(raw: string | null, items: Item[]): Progress {
+  if (!raw) return emptyProgress
+  const value = JSON.parse(raw)
+  const validId = (id: number) => Number.isInteger(id) && id >= 1 && id <= items.length
+  const ids = (v: number[]) => Array.isArray(v) && v.every(validId) && new Set(v).size === v.length
+  const validTarget = (v: number) => v === 60 || v === 70
+  const last: Record<number, boolean> = {}
+  for (const item of items) {
+    const status = value?.last?.[item.id]
+    if (typeof status === 'boolean') last[item.id] = status
+  }
+  const saved = ids(value?.saved) ? value.saved : []
+  const scores = Array.isArray(value?.scores) ? value.scores.filter((v: Progress['scores'][number]) =>
+    Number.isInteger(v?.score) && v.score >= 0 && v.score <= 100 && validTarget(v.target)).slice(-5) : []
+  const r: Round = value?.round
+  let round: Round | null = null
+  if (r && ids(r.ids) && r.ids.length > 0 && r.ids.length <= 40 &&
+    Number.isInteger(r.index) && validId(r.ids[r.index]) && typeof r.done === 'boolean' &&
+    validTarget(r.target) && ids(r.checked) && r.checked.every(id => r.ids.includes(id)) &&
+    (r.deadline === null || (r.ids.length === 40 && Number.isSafeInteger(r.deadline) && r.deadline > 0)) &&
+    r.selections && typeof r.selections === 'object' && r.ids.every(id => {
+      const choices = r.selections[id] ?? []
+      const q = items[id - 1]
+      return Array.isArray(choices) && new Set(choices).size === choices.length &&
+        choices.length <= q.answers.length && choices.every(i => Number.isInteger(i) && q.choices[i - 1])
+    })) round = r
+  return { last, saved, round, scores }
+}
+
+export function summary(items: Item[], r: Round) {
+  const questions = r.ids.map(id => items[id - 1])
+  const wrong = questions.filter(q => !matches(q, r.selections[q.id]))
+  const score = questions.reduce((sum, q) =>
+    sum + (matches(q, r.selections[q.id]) ? (rule(q)?.points ?? 0) : 0), 0)
+  return { questions, wrong, score, correct: questions.length - wrong.length }
+}
+
+export function finish(progress: Progress, items: Item[]): Progress {
+  const r = progress.round
+  if (!r || r.done) return progress
+  const { questions, score } = summary(items, r)
+  const last = { ...progress.last }
+  for (const q of questions) last[q.id] = matches(q, r.selections[q.id])
+  return {
+    ...progress,
+    round: { ...r, done: true },
+    last,
+    scores: r.deadline ? [...progress.scores, { score, target: r.target }].slice(-5) : progress.scores,
+  }
+}
+
+export function search(items: Item[], text: string) {
+  const query = text.trim().replace(/\s/g, '').toLowerCase()
+  if (!query) return items
+  if (/^\d+번?$/.test(query)) return items.filter(q => q.id === parseInt(query, 10))
+  return items.filter(q => [q.prompt, ...q.choices, ...(q.context ?? [])].some(s =>
+    s.replace(/\s/g, '').toLowerCase().includes(query)))
+}
