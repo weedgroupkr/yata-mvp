@@ -26,6 +26,10 @@ export default function WrittenPage() {
       <p>핵심 규칙을 익히고, 실제 시험 유형은 공단 문제은행에서 확인하세요.</p>
     </header>
     <ExamSummary/>
+    <div className={s.callout}>
+      <div><h2>공단 문제은행 1,136문제</h2><p>유형별로 10문제씩 공부하거나 40분 모의고사로 점검하세요.</p></div>
+      <Link href="/license/bank" className={s.primary}>문제은행 풀기 <ArrowRight size={17} aria-hidden="true"/></Link>
+    </div>
     <section className={s.resources}>
       <h2>한국도로교통공단 공식 자료</h2>
       <div className={s.materials}>
@@ -37,7 +41,8 @@ export default function WrittenPage() {
           </a>
         )}
       </div>
-      <p>한국어 게시글에서 ‘1·2종보통, 대형·특수’ 다운로드 링크를 누르세요. 시험일에 적용되는 판본인지 먼저 확인하세요.</p>
+      <p>시험일에 적용되는 판본인지 확인하세요. 이륜자동차 자료는 공단 자료 목록에서 별도로 받을 수 있습니다.</p>
+      <Reference href={sources.koreanPdf}>한국어 원본 PDF 다운로드</Reference>
       <Reference href={sources.editions}>최신판·수어·읽어주는 자료 확인</Reference>
       <Reference href={sources.written}>시험 접수와 준비물 확인</Reference>
     </section>

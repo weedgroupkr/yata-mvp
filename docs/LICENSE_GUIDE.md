@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `/license` | 면허 종류 비교, 단계별 준비물·비용 확인, 진행 상태 표시 | `lib/license.ts`, `app/license/page.tsx`, `app/license/checklist.tsx` |
 | `/license/written` | 시험 기준 확인, 공단 자료 열기, 주제별 요약 읽기와 인쇄 | `app/license/written/`, `lib/license.ts`, `lib/license-study.ts` |
+| `/license/bank` | 한국어 공단 문제 검색, 유형별 연습, 40분 모의고사, 채점과 해설 | `app/license/bank/`, `lib/license-bank.ts`, `public/bank/20261130/` |
 | `/license/practice` | 야타 자체 문제 풀기, 해설과 근거 확인, 오답만 다시 풀기 | `app/license/practice/`, `lib/license-study.ts` |
 
 ## 공식 자료 개정 시
@@ -15,7 +16,17 @@
 3. [도로교통법](https://www.law.go.kr/법령/도로교통법)과 [시행규칙](https://www.law.go.kr/법령/도로교통법시행규칙)의 시행일과 해당 조문을 확인한다. 연습면허 안내와 정식 면허 소지자용 야타 도로연수 안내를 구분한다. 학습 진도는 예약 자격이나 면허 소지 여부를 인증하지 않는다.
 4. 실제 확인을 마친 날짜로 `checkedOn`을 갱신한다. 인쇄 자료는 필기 페이지의 내용과 인쇄 스타일을 사용한다. 외부로 제공할 PDF는 이 페이지에서 다시 인쇄한다.
 
-## 문제 추가 및 검토
+## 한국어 공단 문제은행 관리
+
+한국도로교통공단의 [한국어 게시물](https://www.safedriving.or.kr/subExamBoard/selectSubExamBoardKor.do?bbscttSn=1955&menuCd=MN-PO-1151)에서 제공하는 [2026년 11월 30일 시행 PDF](https://www.koroad.or.kr/file/FileDown.do?atchFileId=FID00143753&fileSn=0)와 [공공데이터포털 이용 안내](https://www.data.go.kr/data/15054986/fileData.do)를 기준으로 한다. 보통·대형·특수 통합 문항이며 이륜차 문제는 별도 자료다. 원본과 웹 자료의 번호는 같다.
+
+1. 로컬 편집 환경에서 위 PDF를 받아 Python 3.11 이상과 `pypdfium2==5.13.0`, `Pillow`를 준비한다. 저장소 루트에서 `python scripts/license-bank/import.py <PDF경로>`를 실행한다. 기존 판본의 SHA-256, 페이지 수, 문항 순서, 답 개수, 보기와 이미지 수를 확인한다. 빌드와 사이트 이용 시에는 Python이 필요 없다.
+2. 원본은 382쪽, 문항은 1,136개다. 681~780번은 사진, 781~865번은 일러스트, 866~965번은 표지, 966~1000번은 영상 유형이다. 1001번 이후도 문장형이다. 그림 285개와 채점 후 표시하는 해설 이미지 5개를 분리한다. 931번은 정답 두 개와 그림 밖의 A·B 라벨을 확인한다.
+3. [공단 동영상 자료](https://www.safedriving.or.kr/subExamBoard/selectSubExamBoardMovieList.do?menuCd=MN-PO-1153)에서 번호별 최신 게시물을 확인한다. `scripts/license-bank/videos.json`에는 게시물 번호, 파일 ID, 파일 순번과 형식을 기록한다. 973~977번처럼 같은 ID에 여러 첨부 파일이 있으므로 순번까지 대조한다. 영상 원본은 공단 링크에서 열고 게시물에는 정답이 노출될 수 있음을 표시한다.
+4. 판본이 바뀌면 기존 변환기를 그대로 적용하지 않는다. 데이터 이용 조건과 시행일, 문제 구성, 원본 표기 예외를 확인한 뒤 새 버전으로 내보낸다. `lib/license.ts`, `lib/license-bank.ts`, 화면의 문항 수와 테스트 기대값도 함께 고친다. 정답만 별도 PDF 판독기로 전수 추출해 질문별로 비교한 뒤 `tests/license-bank.cjs`의 정답 검사값을 갱신한다.
+5. 모의고사는 야타의 연습용 배점을 적용한다. 실제 시험의 무작위 출제나 합격을 예측하는 기능은 제공하지 않는다. 브라우저에는 판본별로 문제 번호와 선택, 마지막 정오답, 책갈피, 최근 5회 점수, 진행 중인 회차와 마감 시각을 저장한다. 초기화는 해당 판본에만 적용한다.
+
+## 야타 자체 문제 추가 및 검토
 
 - `lib/license-study.ts`의 `questions`에 직접 작성한 상황을 추가한다. `rule`은 필기 핵심 정리와 인쇄본에 같이 나온다. `article`은 해설과 요약에 표시되는 도로교통법 조 번호다.
 - 보기 3개 중 정답이 하나인지 검토한다. `answer`는 첫 번째 보기가 0이다. 실제 시험의 배점이나 합격 가능성을 추정하는 데 사용하지 않는다.

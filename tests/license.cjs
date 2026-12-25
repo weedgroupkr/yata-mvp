@@ -25,8 +25,10 @@ test('first license guide covers the test center path and its itemized fees', ()
   assert.equal(categories.second.passing, 60)
   assert.deepEqual({ ...writtenExam }, { count: 40, minutes: 40 })
   for (const step of steps) assert.ok(step.detail && step.bring && Object.values(sources).includes(step.source))
-  for (const url of Object.values(sources)) {
-    assert.ok(['https://www.safedriving.or.kr', 'https://www.law.go.kr', 'https://www.easylaw.go.kr'].includes(new URL(url).origin))
+  for (const [key,url] of Object.entries(sources)) {
+    if (key === 'koreanPdf') assert.equal(url, 'https://www.koroad.or.kr/file/FileDown.do?atchFileId=FID00143753&fileSn=0')
+    else if (key === 'data') assert.equal(url, 'https://www.data.go.kr/data/15054986/fileData.do')
+    else assert.ok(['https://www.safedriving.or.kr', 'https://www.law.go.kr', 'https://www.easylaw.go.kr'].includes(new URL(url).origin))
   }
 })
 

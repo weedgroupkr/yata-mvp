@@ -132,6 +132,10 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     }, undefined, { timeout: 10000 })
   }
   try {
+    const bank = await session()
+    await require('./license-bank.cjs')(bank.page, origin, testNow)
+    assert.equal(bank.state.calls.filter(c => c.method !== 'GET').length, 0)
+    await bank.page.context().close()
     const study = await session()
     await require('./license.cjs')(study.page, origin)
     assert.equal(study.state.calls.filter(c => c.method !== 'GET').length, 0)

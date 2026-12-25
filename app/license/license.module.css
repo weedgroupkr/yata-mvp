@@ -158,7 +158,7 @@
   .main p { font-size: 14px; }
   .menu { justify-content: space-between; gap: 0; margin-bottom: 18px; }
   .menu a { justify-content: center; flex: 1; font-size: 14px; padding: 15px 0 12px; gap: 5px; }
-  .menu svg { width: 16px; }
+  .menu svg { display: none; }
   .hero { padding: 22px; border-radius: 20px; }
   .hero > div { max-width: none; }
   .hero > svg { width: min(44%, 176px); right: -10px; }

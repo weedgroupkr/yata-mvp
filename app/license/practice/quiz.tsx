@@ -49,7 +49,7 @@ export function Quiz() {
         {Array.from(new Set(mistakes.map(q => q.topic))).map(topic =>
           <p key={topic}>{topics[topic]} · {mistakes.filter(q => q.topic === topic).length}문제</p>)}
       </div>}
-      <Link className={s.inline} href="/license/written">핵심 정리와 공식 문제은행 보기 <ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link className={s.inline} href="/license/bank">공단 문제은행과 40분 모의고사 <ArrowRight size={16} aria-hidden="true"/></Link>
     </section>
   }
 
