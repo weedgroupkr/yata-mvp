@@ -67,7 +67,7 @@ export default function WrittenPage() {
       </div>
       <div className={s.printOnly}>
         <h3>공식 문제로 마무리하기</h3>
-        <p>시험일에 맞는 한국어 문제은행을 내려받으세요. 영상이 필요한 문항은 동영상 자료에서 문제 번호를 찾아 함께 풀고, 헷갈리는 규칙은 위의 법령 링크로 확인하세요.</p>
+        <p>시험일에 맞는 한국어 문제은행을 내려받으세요. 966~1000번 영상은 야타 문제은행에서 바로 재생할 수 있어요. 원본은 공단 동영상 자료에서 문제 번호로 찾을 수 있습니다.</p>
         <div>
           <Reference href={sources.editions}>최신 문제은행</Reference>
           <Reference href={sources.video}>동영상 문제</Reference>

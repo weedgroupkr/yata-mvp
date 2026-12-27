@@ -56,6 +56,25 @@ test('each original figure, explanation image and numbered external movie is ava
   assert.equal(items[981].notes.length,2)
 })
 
+test('all 35 mobile videos map to distinct verified attachments and local MP4 URLs', () => {
+  const sources = require('../scripts/license-bank/movie-source.json')
+  const clips = items.filter(q => q.video)
+  assert.deepEqual(Object.keys(sources),clips.map(q=>String(q.id)))
+  assert.equal(new Set(Object.values(sources).map(s=>s.sha256)).size,35)
+  for (const { id } of clips) {
+    const source = sources[id]
+    assert.match(source.sha256,/^[a-f0-9]{64}$/)
+    assert.ok(source.bytes > 0 && source.frames > 0 && source.seconds > 0)
+    assert.equal(typeof source.audio,'boolean')
+    assert.equal(bank.moviePath(id),bank.bankPath + 'mobile-v1/' + id + '.mp4')
+    const data = fs.readFileSync('public' + bank.moviePath(id))
+    assert.equal(data.length,source.mobileBytes)
+    assert.equal(createHash('sha256').update(data).digest('hex'),source.mobileSha256)
+    assert.equal(data.toString('ascii',4,8),'ftyp')
+    assert.ok(data.subarray(0,1024).includes(Buffer.from('moov')), 'fast start for ' + id)
+  }
+})
+
 test('bank uses exact number lookup, ignores whitespace, and respects multiple sign answers', () => {
   assert.deepEqual(bank.search(items, '931번').map(q=>q.id),[931])
   assert.equal(bank.search(items,'1137').length,0)

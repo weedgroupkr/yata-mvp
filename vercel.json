@@ -1,3 +1,0 @@
-{
-  "buildCommand": "python3 scripts/license-bank/prepare-movies.py && npm run build"
-}

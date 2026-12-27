@@ -4,244 +4,314 @@
     "bytes": 16496947,
     "seconds": 23.399,
     "frames": 702,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "05b9cd4df66b3d81130f2029e4c103a7da5e4c8e71d00fece254b34c0cf66ff1",
+    "mobileBytes": 6879129
   },
   "967": {
     "sha256": "a4c8ee8d5b3cf4afbad026b0204c9532cdc6502bad8c68eb034ed0168a315aa5",
     "bytes": 8453498,
     "seconds": 20.066,
     "frames": 602,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "8e9728daba483e57d9bdd1788dd5aed07b0447f898fb7b780d334731db0a1c9f",
+    "mobileBytes": 3451731
   },
   "968": {
     "sha256": "356d05fb53890b5fc742bd3bdcb245882ac75ca4c5cb3ed6b5a23bf039390cf1",
     "bytes": 5831873,
     "seconds": 17.966,
     "frames": 539,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "705061c22a57d123386bcdf9ac205045ea8ffa7c89bb84bd99516e94920d3f24",
+    "mobileBytes": 2645939
   },
   "969": {
     "sha256": "bbec0f972234baf6d854ba2f1fd46c893f25d1c709da78cdf1614d146cfe94c5",
     "bytes": 28890815,
     "seconds": 27.63,
     "frames": 825,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "760bddd24bf1fb32012d35fccf9f09ea7f2e7139b8be26809665cbc399254616",
+    "mobileBytes": 4863506
   },
   "970": {
     "sha256": "4bf9e8db9b2c87aebe7bb3a81b698d8e20c55245625638f8aa013b92207b5b5d",
     "bytes": 10095144,
     "seconds": 20.466,
     "frames": 614,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "ca109701ae421dfe08f722c5c1303c6c4f6ba37dcb20bb2c0027bf220f1305d5",
+    "mobileBytes": 4091797
   },
   "971": {
     "sha256": "02832df5bae3f6ab3f1d17d23a10b2ea4610189dc198a1ad3d9b62f39fff9452",
     "bytes": 9991323,
     "seconds": 29.233,
     "frames": 877,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "4b226ed9b32a79bed03110e03208b875cac31eb94b64303eaadd0faee3fe00e4",
+    "mobileBytes": 4397848
   },
   "972": {
     "sha256": "e1da0883b617d9b35d2a1421baaedddc143c631e6d641e06fe0f16ff9c34ccc8",
     "bytes": 35514839,
     "seconds": 31.592,
     "frames": 945,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "da7d9c1fe10089d870617ed2050476cb961df2a7865134e05fe8512aca5ec3e9",
+    "mobileBytes": 6984307
   },
   "973": {
     "sha256": "cd0cba449204a7733f01443d9d05bdf46cb4da84d8906812c4bdc24a68a56223",
     "bytes": 35192275,
     "seconds": 18.0417,
     "frames": 433,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "c351cf96e98f79a50d8373a684c557f774d1f83e3db633b8d9556c68c2d4f5b8",
+    "mobileBytes": 4234522
   },
   "974": {
     "sha256": "49ba4a00650870585befe5bcc3771e912f255c1ddbf54bdb6c3cc6eb7e61ba09",
     "bytes": 31170398,
     "seconds": 16.5,
     "frames": 495,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "db7a736cdcb6bac220015da6e54970b3d05d686f8c8edf51e4b3f1f2359acfbb",
+    "mobileBytes": 3037775
   },
   "975": {
     "sha256": "d5bc04341c1cc9f0a079311efbd65ef8ef5a5a786550b770f38a0e1452c2f6fb",
     "bytes": 33886932,
     "seconds": 14.0333,
     "frames": 421,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "c771694fc537d1f6089e52b5f93cb5d9923e77daf880466c8847347911845172",
+    "mobileBytes": 3594280
   },
   "976": {
     "sha256": "2c09b3f63071e14fffdb671a5313d07fb18a67f9f248de92525c6f8ec35e5a5c",
     "bytes": 47640848,
     "seconds": 12.3667,
     "frames": 371,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "d56a2a28e20330a7d01adc6afef175a08b0b3bb8875efbe5d7734b598fc15025",
+    "mobileBytes": 3797144
   },
   "977": {
     "sha256": "fde33d9df9b3791efc6330be8b30091f9ec5604394c3f9e010b8b7239d2e3b84",
     "bytes": 22324530,
     "seconds": 14.092,
     "frames": 420,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "5ec2c129ba50787e2fd0f6479d8a2335f94518cef588ef22e5501d05e87ac198",
+    "mobileBytes": 3042320
   },
   "978": {
     "sha256": "f0b162d04e662521ccee22c4d5e4fd0be793fe58a709e562432e917530eb989a",
     "bytes": 32779119,
     "seconds": 13.0333,
     "frames": 391,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "9a73b0e0f3094a8ca102075892d0d372a6857e8f75b367a9d861d862755158aa",
+    "mobileBytes": 3646693
   },
   "979": {
     "sha256": "2705390243854a8374a5521436f9d3af926fa6d7ad3e9c13c674deb36ed7b2c6",
     "bytes": 9461008,
     "seconds": 23.399,
     "frames": 702,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "c098abb0acad559a80fe60c150b3dd7cfaf01b297caadb27981fa09d13a85872",
+    "mobileBytes": 3871641
   },
   "980": {
     "sha256": "0c90f6e528085c4297307fd15c3617ad5ec31c06bfbda92f553d3d8d8176aaeb",
     "bytes": 7115821,
     "seconds": 23.399,
     "frames": 702,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "0b092fb47ad9b0e779476d2c466120c3f11c37913b0210b5e9aae98ef00282b0",
+    "mobileBytes": 2688377
   },
   "981": {
     "sha256": "81a601ad4db28674ea74fc88ebf4f05c5d484df19d449d16da6c95f304a1f539",
     "bytes": 63036499,
     "seconds": 26.6933,
     "frames": 800,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "01b3d8ec3e49dfca67089171b2034eb29499844b0beeaa1f37de843766db07e8",
+    "mobileBytes": 6965901
   },
   "982": {
     "sha256": "ecf95eea7f53942103104b2ce84c46adb6e6121287ae3344b5aefda30c4467f2",
     "bytes": 35796543,
     "seconds": 15.0333,
     "frames": 451,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "de61ca1c8864051a0f079f62ffb29fb11b35a23010ae60b071c9586eaed345b4",
+    "mobileBytes": 4418581
   },
   "983": {
     "sha256": "82230297a7fd6b0b898adfeb123bb0cf926413f76b1d99359bacd4316677caf2",
     "bytes": 71005870,
     "seconds": 30.0333,
     "frames": 901,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "6b0ac5c7255753f6548bdb3f5283a093a56130af38eac3924bbe9b0b012b6b15",
+    "mobileBytes": 6327005
   },
   "984": {
     "sha256": "89e0987f41316195da883fa42fe5f2140de948e0650ccb33ca0fb8cc77b08d7a",
     "bytes": 38304441,
     "seconds": 16.0333,
     "frames": 481,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "de85a2640b126a7017b55b853356aceecd62c327123e166d9de52c9ea773cc3a",
+    "mobileBytes": 4861784
   },
   "985": {
     "sha256": "e4ca11716e15e591f21940a83d18ef7066abd2e461a7914608a525cf8fbda336",
     "bytes": 29022071,
     "seconds": 12.0333,
     "frames": 361,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "d719cf127ea74314ba49692115101bb305020785910df9dcd712c9645160762c",
+    "mobileBytes": 2939973
   },
   "986": {
     "sha256": "c96dfb1ae48ae89865dacf192ab98744c061fc1b8282acb99b297745dd66aecc",
     "bytes": 65361384,
     "seconds": 26.9,
     "frames": 807,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "7750ac9f58aa07032567aeba5728e431107217b817786295f1fc37d0b5100b1c",
+    "mobileBytes": 6469335
   },
   "987": {
     "sha256": "ebee76428f6ae3e4f318406a14f02379ddeda4f2b8a1eee8160f2a4d8246e71f",
     "bytes": 8874834,
     "seconds": 26.699,
     "frames": 801,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "26e0e9561fd49536edafda8b2bdb50fdcee06dd28b28a7782bf96d652c676ef1",
+    "mobileBytes": 3376862
   },
   "988": {
     "sha256": "5f488f4de8112be80a8314b751841a65bac0833345c7e4184ccd76375fcbeb79",
     "bytes": 36845911,
     "seconds": 15.0333,
     "frames": 451,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "7aacb9d155b7aac2a81e3a92a95b0fb4be7588ca5b084ba6bbe4283d8419e594",
+    "mobileBytes": 4121137
   },
   "989": {
     "sha256": "d45dac6b3baf584e612a584d0961327adf2596e60164b45174ab63b63cc6ed54",
     "bytes": 66137487,
     "seconds": 26.8667,
     "frames": 806,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "56f33bcd48ec877c463b8a76c5a4d9c1adcf650c9e3da8ef0e587bc5a0af0bbf",
+    "mobileBytes": 5562347
   },
   "990": {
     "sha256": "62ab524c8b57cdc74fb68b7d8aba1c2e93a9b31c00ae0b3392b5ef341c5c6ceb",
     "bytes": 50531441,
     "seconds": 21.0333,
     "frames": 631,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "ec22b483e4d1b43fa0ad123b6d3cb05283038293b49fbf817c18c1f7a5b9c547",
+    "mobileBytes": 6096454
   },
   "991": {
     "sha256": "167c95ca1e9f251e6d747dfae87037f73660cf2a2f10e370fa8776222aa786aa",
     "bytes": 6811543,
     "seconds": 14.033,
     "frames": 421,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "1f7d14707d950b0bfc923b2070ee06f2e9037cc16fb2a5819da6000db63721de",
+    "mobileBytes": 2686911
   },
   "992": {
     "sha256": "28b9d97ac3c5809369aea257bb90a88b4561ec6bd12fc65b330424a91584dc2d",
     "bytes": 10043154,
     "seconds": 18.679,
     "frames": 559,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "e473745acb9c9b96225e48be7f32d3315f9044f6668e1e1c0574f55d4ef5de3a",
+    "mobileBytes": 5239813
   },
   "993": {
     "sha256": "e95450e96665a38e39236407f4cf22410433d84a7169583e1eb79f71b498d089",
     "bytes": 49825141,
     "seconds": 20.0333,
     "frames": 601,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "3c9b017d41ddfdf0fec30c2c7076fa98b9b2dd5f4af65af0a067f14fc7b03cf7",
+    "mobileBytes": 5967498
   },
   "994": {
     "sha256": "3ccc84312872606fe4baa3b3df3f99654d482d9c6c908ce4085f7a32933ced67",
     "bytes": 4771694,
     "seconds": 18.399,
     "frames": 552,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "525ef01050bd12d2196b35915b2f63f46fc666069c251b099d33faf929ce3739",
+    "mobileBytes": 2172224
   },
   "995": {
     "sha256": "b0220b327880c6457921fdc081cacfb29daaa398a725a9049fb1b4cd06889a34",
     "bytes": 5713013,
     "seconds": 20.445,
     "frames": 610,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "ad496312308ae5c347f55e1973343053416ca374600fcfd2fa9da4282fcd7ce6",
+    "mobileBytes": 6307629
   },
   "996": {
     "sha256": "bdbe29f6f80f5bb648624b7cec036aeac5a4bd2b3d2ba38def4add482e3f5d68",
     "bytes": 38694768,
     "seconds": 16.0333,
     "frames": 481,
-    "audio": false
+    "audio": false,
+    "mobileSha256": "67343285b932b24d22490e817e1f02de3c974bae3fa3d0efb8dfd86ab33ef3ac",
+    "mobileBytes": 4419214
   },
   "997": {
     "sha256": "9ed1642936ec19bbdd9f2c076029acf81aef75c75382a8618a60e79557a5c55b",
     "bytes": 46791755,
     "seconds": 19.2333,
     "frames": 577,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "c3c0c118e3450ffa4b4829d47fefc135e7f5d95f6a509e2efcfccfad0409c2d8",
+    "mobileBytes": 5806118
   },
   "998": {
     "sha256": "365091454a777b38dc05ff7f16a887fd6088b056823f443cf02b2ffaf8c2bfcd",
     "bytes": 6797837,
     "seconds": 24.24,
     "frames": 723,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "2cbbecdd08568e5f2ec2b6ebfc13ba4c9ba22d5e3a350daaf81f6960eab289f6",
+    "mobileBytes": 3419620
   },
   "999": {
     "sha256": "135c108289c89c1f640383eb1f72ba4438420da5d37ea909a152e20ed58f5816",
     "bytes": 17511549,
     "seconds": 16.258,
     "frames": 485,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "15f02fc05a237a8fa7182cac14325e87b3e8a44ad0cc0ee95d93d0bffe4bd788",
+    "mobileBytes": 3208412
   },
   "1000": {
     "sha256": "c104361e7d4d53a7f9ce97fe0595cb39ff079392b16df12705cc932698c87fe6",
     "bytes": 62824511,
     "seconds": 25.1667,
     "frames": 755,
-    "audio": true
+    "audio": true,
+    "mobileSha256": "da4a5fafe8da33c036f914157df7125f32338ba694502113b5c37143a3e66263",
+    "mobileBytes": 7404461
   }
 }
