@@ -78,11 +78,16 @@
 .figure img { display: block; max-width: 100%; height: auto; }
 .context { padding: 14px 18px 14px 34px; font-size: 15px; border-radius: 12px; background: #f1f6f4; line-height: 1.65; }
 .context li::marker { color: var(--green); }
-.movie { margin-block: 14px; background: #eff7f3; border-radius: 12px; padding: 8px 18px; }
-.movie a { font-weight: 700; color: var(--green); min-height: 42px; width: fit-content; }
-.movie p { font-size: 14px; }
-.movie video { display: block; width: 100%; max-height: 45vh; aspect-ratio: 16 / 9; margin: 10px 0; background: #101d22; border-radius: 10px; }
-.movie button { margin: 4px 0 8px; }
+.movie { margin-block: 14px; background: #eff7f3; border-radius: 12px; padding-bottom: 4px; }
+.movie a { font-weight: 700; font-size: 14px; color: var(--green); min-height: 44px; width: fit-content; padding-inline: 12px; }
+.movie p { font-size: 14px; margin: 0; padding: 8px 12px 0; }
+.movie p[role=alert] { color: #9f3512; font-weight: 600; }
+.screen { position: relative; border-radius: 12px; overflow: hidden; background: #101d22; }
+.screen video { display: block; width: 100%; max-height: 55vh; aspect-ratio: 16 / 9; object-fit: contain; }
+.play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: white; background: linear-gradient(135deg, #14353a, #102327); font-size: 17px; font-weight: 700; border: 0; width: 100%; height: 100%; }
+.play svg { border-radius: 50%; background: white; color: var(--green); width: 48px; height: 48px; padding: 13px; }
+.play:focus-visible { outline: 3px solid white; outline-offset: -6px; }
+.movie > button { margin: 4px 12px 8px; }
 .movie button:disabled { cursor: default; opacity: .65; }
 .card .hint { font-size: 14px; color: var(--green); margin: 18px 0 10px; font-weight: 600; }
 .options { display: grid; gap: 9px; }

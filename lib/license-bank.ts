@@ -1,6 +1,7 @@
 // Public Korean ordinary, large and special vehicle exam bank. IDs match the PDF.
 export const edition = '20261130'
 export const bankPath = '/bank/' + edition + '/'
+export const moviePath = (id: number) => bankPath + 'mobile-v1/' + id + '.mp4'
 export const bankSize = 1136
 export const bankStorage = 'yata:bank:' + edition
 export const types = ['문장형', '사진형', '일러스트형', '안전표지형', '동영상형'] as const
