@@ -7,6 +7,7 @@
     "prebuild": "node scripts/check-catalog.cjs --preview",
     "build": "next build --webpack",
     "check:catalog": "node scripts/check-catalog.cjs",
+    "prepare:movies": "python3 scripts/license-bank/prepare-movies.py",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "check": "npm run audit:dependencies && npm run test && npm run typecheck && npm run build",
