@@ -30,6 +30,19 @@
 .panels .mock p { margin-top: 14px; color: #574d43; }
 .panels .mock .timing { font-size: 14px; margin: 6px 0 12px; }
 .mock > button { margin-top: auto; }
+.mix { border: 0; min-width: 0; width: 100%; margin: 12px 0 3px; padding: 0; }
+.mix legend { font-size: 14px; font-weight: 700; color: #574d43; padding: 0 0 6px; }
+.mix div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mix label { display: flex; align-items: center; justify-content: center; gap: 6px; background: white; border: 1px solid #c5bfb7; border-radius: 12px; min-height: 44px; padding: 3px 5px; cursor: pointer; font-size: 14px; font-weight: 600; letter-spacing: -.035em; }
+.mix label:has(:checked) { background: #e7f6f1; border-color: var(--green); color: #124b47; }
+.mix label:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
+.mix input { margin: 0; flex-shrink: 0; accent-color: var(--green); }
+@media (max-width: 410px), (min-width: 701px) and (max-width: 780px) {
+  .mix label { font-size: 13px; gap: 4px; }
+}
+@media (max-width: 365px) {
+  .mix div { grid-template-columns: 1fr; }
+}
 .history { margin: 12px 0 20px; flex-wrap: wrap; gap: 6px; color: #69513d; font-size: 14px; }
 .history span + span { background: white; border-radius: 8px; padding: 3px 7px; color: #793313; font-weight: 700; }
 .info { font-size: 14px; margin: 12px 0; }

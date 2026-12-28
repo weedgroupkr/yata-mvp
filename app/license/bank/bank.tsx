@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Bookmark, Check, Clock3, Minus, X } from 'lucide-react'
 import { categories, sources, writtenExam } from '@/lib/license'
-import { bankPath, choose, emptyProgress, finish, isAnswered, kind, matches, mockSubject, promptText, replaceMovie, resultsByType, rule, summary, validateBank,
+import { bankPath, choose, emptyProgress, examPhotos, finish, isAnswered, kind, matches, mockSubject, promptText, replaceMovie, resultsByType, rule, summary, validateBank,
   type Item, type Progress, type Round } from '@/lib/license-bank'
 import { useLearning } from '../progress'
 import { Reference } from '../reference'
@@ -72,6 +72,7 @@ function Session({ items, progress, setProgress }: {
   const feedback = useRef<HTMLDivElement>(null)
   const returnTo = useRef<string | null>(null)
   const round = progress.round
+  const [photos, setPhotos] = useState(() => examPhotos(round?.deadline ? round.ids : []))
   const deadline = !round?.done ? round?.deadline : null
 
   useEffect(() => {
@@ -284,6 +285,7 @@ function Session({ items, progress, setProgress }: {
   }
 
   if (!round) return <Library items={items} progress={progress} start={start} browse={browse} setBrowse={setBrowse}
+    photos={photos} setPhotos={setPhotos}
     clear={() => setProgress(() => emptyProgress)}/>
   return round.done && review === null ? results(round) : renderQuestion(round)
 }

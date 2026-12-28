@@ -5,11 +5,11 @@ const vm = require('node:vm')
 const ts = require('typescript')
 const { createHash } = require('node:crypto')
 
-function load(file, imports = {}) {
+function load(file, imports = {}, globals = {}) {
   const exports = {}
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText, { exports, require: name => imports[name] })
+  }).outputText, { exports, require: name => imports[name], ...globals })
   return exports
 }
 const license = load('lib/license.ts')
@@ -127,38 +127,67 @@ test('bank uses exact number lookup, ignores whitespace, and respects multiple s
   assert.deepEqual([...bank.choose([1],2,1)],[2])
 })
 
-test('new ordinary mocks preserve the six format quotas and both subject shares', () => {
+for (const photos of [6,7]) test('mock exam with ' + photos + ' photos preserves format, weights and subject shares', () => {
   const expected = [
-    ['문장형',1,17,2], ['문장형',2,4,3], ['사진형',2,6,3],
-    ['일러스트형',2,7,3], ['안전표지형',1,5,2], ['동영상형',1,1,5],
+    ['문장형',1,17,2], ['문장형',2,4,3], ['사진형',2,photos,3],
+    ['일러스트형',2,13-photos,3], ['안전표지형',1,5,2], ['동영상형',1,1,5],
   ]
   const layout = expected.flatMap(([type,answers,n,points]) => Array.from({length:n},()=>[type,answers,points]))
   assert.equal(layout.length,license.writtenExam.count)
   assert.equal(layout.reduce((sum,row) => sum + row[2],0),license.writtenExam.maxScore)
   assert.equal(bank.mockSubject(634),'traffic')
   assert.equal(bank.mockSubject(1009),'care')
-  assert.equal(bank.mockSubject(1134),null)
+  assert.equal(bank.mockSubject(1134),'traffic')
   for (let i = 0; i < 250; i++) {
-    const ids = Array.from(bank.makeExam(items))
+    const ids = Array.from(bank.makeExam(items,photos))
     assert.equal(new Set(ids).size,40)
-    assert.deepEqual(ids.map(id => {
+    assert.equal(bank.examPhotos(ids),photos)
+    ids.forEach((id,index) => {
       const q = items[id-1]
-      return [bank.kind(id),q.answers.length,bank.rule(q).points]
-    }),layout)
+      const [kind,answers,points] = layout[index]
+      assert.deepEqual([bank.kind(id),q.answers.length,bank.rule(q).points],[kind,id === 931 ? 2 : answers,points])
+    })
     assert.equal(ids.filter(id => bank.mockSubject(id) === 'traffic').length,38)
     const care = ids.filter(id => bank.mockSubject(id) === 'care')
     assert.deepEqual(care.map(id => bank.rule(items[id-1]).points).sort(),[2,3])
   }
+  const ids = Array.from(bank.makeExam(items,photos))
+  const selections = Object.fromEntries(ids.map(id=>[id,items[id-1].answers]))
+  const round = { ids, selections, checked:[], index:25, deadline:9999999, target:70, done:false }
+  const restored = bank.readProgress(JSON.stringify({round}),items).round
+  assert.deepEqual(Array.from(restored.ids),ids)
+  const result = bank.summary(items,restored)
+  assert.equal(result.score,100)
+  assert.deepEqual(Array.from(bank.resultsByType(result.questions,restored),s=>s.total),
+    [46,photos*3,(13-photos)*3,10,5])
+  // Eight photos + five illustrations still add to 39 points, but aren't a supported layout.
+  const fresh = items.filter(q=>bank.kind(q.id)==='사진형' && !ids.includes(q.id))
+  for(let i=photos;i<8;i++) ids[21+i]=fresh[i-photos].id
+  assert.equal(bank.readProgress(JSON.stringify({round}),items).round,null)
+})
+
+test('every published item can be drawn, including specialist topics and sign #931', () => {
+  // Force each candidate to the front of its own pool without relying on luck.
+  const math = Object.create(Math)
+  math.random = () => 0
+  const fixed = load('lib/license-bank.ts', { './license': license }, { Math: math })
+  for (const q of items) {
+    const pool = [q,...items.filter(item => item !== q)]
+    assert.ok(fixed.makeExam(pool).includes(q.id),'omitted question ' + q.id)
+  }
+  assert.deepEqual(items[930].answers,[3,4])
+  assert.equal(bank.rule({...items[930],answers:[3]}),undefined)
+  assert.equal(bank.rule({...items[929],answers:[1,2]}),undefined)
 })
 
 test('previously started rounds can still score the two-answer sign and specialist items', () => {
   const ids = Array.from(bank.makeExam(items))
-  ids[0] = 1134
-  ids[34] = 931
+  if (!ids.includes(1134)) ids[0] = 1134
+  if (!ids.includes(931)) ids[34] = 931
   const selections = Object.fromEntries(ids.map(id => [id,items[id-1].answers]))
   const round = { ids, selections, checked:[], index:34, deadline:9999999, target:60, done:false }
   const restored = bank.readProgress(JSON.stringify({round}),items)
-  assert.equal(restored.round.ids[34],931)
+  assert.ok(restored.round.ids.includes(931))
   assert.equal(bank.summary(items,restored.round).score,100)
   restored.round.selections[931] = [3]
   assert.equal(bank.summary(items,restored.round).score,98)

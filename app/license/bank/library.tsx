@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { ArrowRight, Bookmark, BookOpen, Clock3, LibraryBig, Search } from 'lucide-react'
 import { bankEffective, categories, sources, writtenExam } from '@/lib/license'
-import { bankStorage, blueprint, careWeights, kind, makeExam, promptText, sample, search, types, type Item, type Progress } from '@/lib/license-bank'
+import { bankSize, bankStorage, careWeights, examPlan, kind, makeExam, photoCounts, promptText, sample, search, types, visualCount,
+  type Item, type PhotoCount, type Progress } from '@/lib/license-bank'
 import { ClassPicker, useLearning } from '../progress'
 import { Reference } from '../reference'
 import g from '../license.module.css'
@@ -34,7 +35,7 @@ export function useBrowse() {
   return [browse, change] as const
 }
 
-function ExamGuide() {
+function ExamGuide({ photos }: { photos: PhotoCount }) {
   return <details className={s.info}>
     <summary>모의고사 구성과 채점 방법</summary>
     <div className={s.guide}>
@@ -47,21 +48,22 @@ function ExamGuide() {
           <Reference href={sources.written}>공단 시험 안내</Reference>
           <Reference href={sources.subjects}>법제처 과목별 비율</Reference>
         </div>
-        <h3>야타 모의고사</h3>
-        <p>야타가 공개 문제를 분류해 도로교통 법령 등 {writtenExam.count - careWeights.length}문항과 차량 관리·점검 {careWeights.length}문항을 뽑습니다.
-          대형·특수차 조작 문제 등은 문제은행에서 따로 연습할 수 있습니다.</p>
-        <p>유형별 문항 수와 배점은 연습용이며 실제 시험과 다를 수 있습니다.</p>
+        <h3>야타 연습 기준</h3>
+        <p>공단은 통합 문제은행에서 {writtenExam.count}문항을 임의로 출제한다고 안내합니다. 공개 안내에서는 면허별 제외 번호나 유형별 고정 문항 수와 배점을 확인할 수 없습니다.</p>
+        <p>야타는 대형·특수 관련 문제도 포함한 {bankSize.toLocaleString('ko-KR')}문항을 분류해 도로교통 법령 등 {writtenExam.count - careWeights.length}문항과 차량 관리·점검 {careWeights.length}문항을 뽑습니다. 실제 시험과 출제 범위 및 배점이 다를 수 있습니다.</p>
+        <Reference href={sources.korean}>공단 문제은행 공지</Reference>
       </div>
       <div>
         <table className={s.weights}>
           <caption>야타 유형별 배점</caption>
           <thead><tr><th scope="col">유형 · 정답 수</th><th scope="col">문항 수</th><th scope="col">문항당</th><th scope="col">합계</th></tr></thead>
-          <tbody>{blueprint.map(b => <tr key={b.type + b.answers}>
+          <tbody>{examPlan(photos).map(({ format: b, count }) => <tr key={b.type + b.answers}>
             <th scope="row">{b.type} · {b.answers}답</th>
-            <td>{b.count}</td><td>{b.points}점</td><td>{b.count * b.points}점</td>
+            <td>{count}</td><td>{b.points}점</td><td>{count * b.points}점</td>
           </tr>)}</tbody>
           <tfoot><tr><th scope="row">전체</th><td>{writtenExam.count}</td><td>–</td><td>{writtenExam.maxScore}점</td></tr></tfoot>
         </table>
+        <p>사진형과 일러스트형은 합쳐서 {visualCount}문항입니다. 안전표지형은 931번만 2답이며 다른 표지와 같이 2점입니다.</p>
         <p>2답 문항은 두 개를 모두 맞혀야 점수를 받습니다. 미완료는 0점이며 이전 학습 기록은 유지됩니다.</p>
         <p>영상 재생 중에도 시간이 흐릅니다. 같은 브라우저에서 이어 풀 수 있고 최근 5회 점수를 확인할 수 있습니다.</p>
       </div>
@@ -69,13 +71,15 @@ function ExamGuide() {
   </details>
 }
 
-export function Library({ items, progress, start, clear, browse, setBrowse }: {
+export function Library({ items, progress, start, clear, browse, setBrowse, photos, setPhotos }: {
   items: Item[]
   progress: Progress
   start: (ids: number[], timed?: boolean, origin?: string) => void
   clear: () => void
   browse: Browse
   setBrowse: (next: Browse) => void
+  photos: PhotoCount
+  setPhotos: (photos: PhotoCount) => void
 }) {
   const { category } = useLearning()
   const { filter, type, text, page } = browse
@@ -119,7 +123,7 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
       <div>
         <span className={g.eyebrow}><LibraryBig size={16} aria-hidden="true"/>한국도로교통공단 · {bankEffective} 시행</span>
         <h1 id="bank-home" tabIndex={-1}>운전면허 문제은행</h1>
-        <p>1·2종 보통과 대형·특수 문제를 모두 찾아볼 수 있습니다. 모의고사는 1·2종 보통용입니다.</p>
+        <p>1·2종 보통과 대형·특수 통합 문제로 연습합니다. 면허를 선택하면 보통면허 합격 기준이 바뀝니다.</p>
       </div>
       <ClassPicker/>
     </header>
@@ -149,17 +153,24 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
         <h2><Clock3 size={22} aria-hidden="true"/>{writtenExam.minutes}분 모의고사</h2>
         <p>객관식 {writtenExam.count}문항 · {writtenExam.maxScore}점 만점<br/>
           <strong>{categories[category].title} 합격 기준은 {categories[category].passing}점 이상</strong>입니다.</p>
-        <p className={s.timing}>시간이 끝나면 자동 채점합니다. 화면을 닫아도 시간은 흐르며, 종료 후 다시 열면 저장된 답으로 채점합니다.</p>
+        <fieldset className={s.mix}>
+          <legend>사진·일러스트 연습 구성 · 각 3점</legend>
+          <div>{photoCounts.map(n => <label key={n}>
+            <input type="radio" name="exam-photos" checked={photos === n} onChange={() => setPhotos(n)}/>
+            <span>사진 {n} · 일러스트 {visualCount - n}</span>
+          </label>)}</div>
+        </fieldset>
+        <p className={s.timing}>화면을 닫아도 시간이 흐릅니다. 종료 후 다시 열면 저장된 답으로 자동 채점합니다.</p>
         {scores.length > 0 && <div className={s.history}>
           <span>최근 점수</span>{[...scores].reverse().map((r,i) =>
             <span key={i}>{r.target === categories.first.passing ? '1종' : '2종'} {r.score}점</span>)}
         </div>}
-        <button className={g.primary} type="button" onClick={() => start(makeExam(items), true)}>
+        <button className={g.primary} type="button" onClick={() => start(makeExam(items, photos), true)}>
           모의고사 시작 <ArrowRight size={17} aria-hidden="true"/>
         </button>
       </section>
     </div>
-    <ExamGuide/>
+    <ExamGuide photos={photos}/>
     {wrong.length > 0 && <section className={s.suggestion}>
       <div>
         <h2>{priority.type}부터 복습해 보세요</h2>
