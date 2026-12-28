@@ -10,6 +10,7 @@ export type Figure = { file: string; width: number; height: number }
 export type Item = {
   id: number; page: number; prompt: string; choices: string[]; answers: number[]
   explanation: string; context?: string[]; figure?: Figure; notes?: Figure[]
+  table?: { caption: string; headers: string[]; rows: string[][] }
   video?: { post: number; file: string; part: number; format: 'MP4' | 'WMV' }
 }
 export function kind(id: number): Kind {
@@ -42,7 +43,15 @@ export function rule(q: Item) {
 export function validateBank(items: Item[]) {
   if (!Array.isArray(items) || items.length !== bankSize ||
     items.some((q,i) => q?.id !== i + 1 || !q.prompt || !Array.isArray(q.choices) ||
+      !Number.isInteger(q.page) || q.page < 1 || q.page > 382 ||
+      q.choices.length !== (q.id >= 681 && q.id <= 865 ? 5 : 4) ||
+      q.choices.some(c => typeof c !== 'string' || !c.trim()) ||
       !Array.isArray(q.answers) || ![1,2].includes(q.answers.length) || !rule(q) ||
+      new Set(q.answers).size !== q.answers.length ||
+      typeof q.explanation !== 'string' || (!q.explanation.trim() && q.id !== 964) ||
+      (q.notes?.length ?? 0) !== ([434,461,964].includes(q.id) ? 1 : q.id === 982 ? 2 : 0) ||
+      (q.id === 921 && (!q.table?.caption || q.table.headers.length !== 3 || q.table.rows.length !== 5 ||
+        q.table.rows.some(row => row.length !== 3 || row.some(cell => !cell.trim())))) ||
       q.answers.some(a => !Number.isInteger(a) || !q.choices[a - 1]))) {
     throw Error('Unexpected question bank')
   }

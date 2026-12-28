@@ -17,6 +17,14 @@ SHA256 = '1bfb6ce0c96539645833a2a426c23e10508da28eef8c071d62524b7c5c13ec0e'
 OUT = Path(__file__).resolve().parents[2] / 'public' / 'bank' / '20261130'
 VIDEOS = json.loads(Path(__file__).with_name('videos.json').read_text(encoding='utf-8'))
 EXTRAS = {125: [434], 132: [461], 320: [964], 326: [982, 982]}
+# At these soft wraps PDFium drops a space present in the PDF content stream.
+WORD_BREAKS = {
+    11: ['최고정격출력\n11킬로와트', '「자전거\n이용 활성화'],
+    115: ['전동기가\n작동하지'], 128: ['자동차등의\n운전자는'],
+    184: ['각 목에\n따른 위반'], 232: ['직전’에\n정지하여야'],
+    270: ['차로를\n양보하여야'], 414: ['위치를\n파악할'],
+    569: ['있도록\n설치된'], 920: ['구간\n또는 장소'],
+}
 
 
 def ensure(ok, hint):
@@ -29,8 +37,46 @@ def clean(text):
     return re.sub(r'\s+', ' ', text.replace('\n', '').replace('\uf000', '"')).strip()
 
 
+def page_text(text):
+    # PDFium sometimes turns a paragraph break into a single space. Restore
+    # short lines and lists using the original glyph positions (right edge ~782).
+    raw = text.get_text_range()
+    ensure(len(raw) == text.count_chars(), 'Unexpected character offsets')
+
+    def boundary(m):
+        left = text.get_charbox(m.start() - 1)
+        right = text.get_charbox(m.end())
+        if left[3] - right[3] > 10 and (left[2] < 770 or
+                re.match(r'[①-⑳※○-]|[1-9]\.\s', raw[m.end():]) or
+                raw[:m.start()].endswith(('다.', ').'))):
+            return '\u2029' + m[0].replace('\r', '')
+        return m[0].replace('\r', '')
+
+    return re.sub(r'(?<=\S)\s+(?=\S)', boundary, raw).replace('\r', '')
+
+
+def comparison(text, data):
+    # The 18 cells on p.306 form two columns of rules with opposing meanings.
+    # Use the cell bounds instead of splitting on spaces or bullet counts.
+    x = [209, 269, 448, 628]
+    y = [790, 769, 724, 702, 669, 648, 602]
+    rows = [[clean(text.get_text_bounded(a, bottom, b, top).replace('\r', ''))
+             for a, b in zip(x, x[1:])] for top, bottom in zip(y, y[1:])]
+    caption = clean(text.get_text_bounded(206, 790, 631, 811))
+    intro, rest = data['explanation'].split('구분 회전교차로(')
+    flat = ''.join(''.join(row) for row in rows) + caption
+    ensure(re.sub(r'\s', '', flat) == re.sub(r'\s', '', '구분 회전교차로(' + rest), 'Table on p.306')
+    rows[5][1] = rows[5][1].replace('이내•', '이내\n•')
+    data['explanation'] = intro.strip()
+    data['table'] = dict(caption=caption, headers=rows[0], rows=rows[1:])
+
+
 def parse_question(number, page, block):
+    for wrap in WORD_BREAKS.get(number, []):
+        ensure(block.count(wrap) == 1, f'Word boundary {number}')
+        block = block.replace(wrap, wrap.replace('\n', ' '))
     question, solution = block.split('■ 정답')
+    question = question.replace('\u2029', '')
     match = re.fullmatch(r'\s*[：:]\s*([1-5])(?:\s*[.,]\s*([1-5]))?\s*■\s*(.*)', solution, re.S)
     ensure(match, f'Answer {number}')
     answers = [int(digit) for digit in match.groups()[:2] if digit]
@@ -52,8 +98,11 @@ def parse_question(number, page, block):
     question, *choices = [clean(part) for part in re.split('[①②③④⑤]', prompt)]
     ensure(question and all(choices) and max(answers) <= len(choices), f'Incomplete {number}')
     ensure(answers == sorted(set(answers)), f'Duplicate answers {number}')
+    # Separate run-in enumerations without changing their wording or numbering.
+    explanation = re.sub(r'(?<=다\.)(?=2\. |[②③] |18세 )', '\u2029', explanation)
+    paragraphs = (clean(p) for p in explanation.split('\u2029'))
     data = dict(id=number, page=page, prompt=question, choices=choices,
-                answers=answers, explanation=clean(explanation))
+                answers=answers, explanation='\n'.join(filter(None, paragraphs)))
     if context:
         data['context'] = [clean(c) for c in context if clean(c)]
     if 966 <= number <= 1000:
@@ -103,8 +152,7 @@ def extract(file):
         ensure(len(doc) == 382, 'Page count')
         for pn, page in enumerate(doc, 1):
             text = page.get_textpage()
-            source = text.get_text_bounded().replace('\r', '')
-            text.close()
+            source = page_text(text)
             start = len(result) + 1
             parts, pos = [], 0
             for n in range(start, start + source.count('■ 정답')):
@@ -115,6 +163,9 @@ def extract(file):
             ensure(parts and parts[0] == 0, f'Unexpected content on page {pn}')
             items = [parse_question(start + j, pn, source[a:b])
                      for j, (a, b) in enumerate(zip(parts, parts[1:] + [len(source)]))]
+            if pn == 306:
+                comparison(text, next(q for q in items if q['id'] == 921))
+            text.close()
             media.update(figures(page, pn, items))
             result.extend(items)
             page.close()

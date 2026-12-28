@@ -7,7 +7,7 @@ import { bankPath, type Figure } from '@/lib/license-bank'
 import { Reference } from '../reference'
 import s from './bank.module.css'
 
-export function Picture({ image, alt, remaining }: { image: Figure; alt: string; remaining?: string }) {
+export function Picture({ image, alt, remaining, inline }: { image: Figure; alt: string; remaining?: string; inline?: boolean }) {
   const [broken, setBroken] = useState(false)
   const [zoom, setZoom] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -26,9 +26,9 @@ export function Picture({ image, alt, remaining }: { image: Figure; alt: string;
     {' · '}<Reference href={sources.koreanPdf}>원본 PDF 확인</Reference>
   </div>
   return <>
-    <button type="button" className={s.figure} aria-label={alt + ' 크게 보기'} aria-haspopup="dialog" onClick={() => setZoom(1)}>
+    <button type="button" className={inline ? s.inlineFigure : s.figure} aria-label={alt + ' 크게 보기'} aria-haspopup="dialog" onClick={() => setZoom(1)}>
       <img src={src} width={image.width} height={image.height} alt={alt} onError={() => { setZoom(0); setBroken(true) }}/>
-      <span><ZoomIn size={17} aria-hidden="true"/>크게 보기</span>
+      {inline ? <ZoomIn size={15} aria-hidden="true"/> : <span><ZoomIn size={17} aria-hidden="true"/>크게 보기</span>}
     </button>
     {open && <dialog ref={dialog} className={s.viewer} aria-label={alt + ' 확대'} onCancel={() => setZoom(0)}>
       <div className={s.row}>

@@ -8,25 +8,13 @@ import { bankPath, choose, emptyProgress, finish, isAnswered, kind, matches, pro
 import { useLearning } from '../progress'
 import { Reference } from '../reference'
 import { Library, useBrowse } from './library'
+import { Explanation } from './explanation'
 import { Picture } from './picture'
 import { ExamDialog, type ExamAction } from './exam-dialog'
 import { Movie } from './movie'
 import { useRecord } from './use-record'
 import g from '../license.module.css'
 import s from './bank.module.css'
-
-function Explanation({ item, picked }: { item: Item; picked: number[] }) {
-  const correct = matches(item, picked)
-  return <div className={s.explain} data-correct={correct}>
-    <strong>{correct ? '정답입니다' : !picked.length ? '답을 고르지 않았어요' :
-      picked.length < item.answers.length ? '답을 모두 고르지 않았어요' : '오답입니다'} · 정답 {item.answers.join(', ')}번</strong>
-    {!!picked.length && !correct && <p>내 답 {picked.join(', ')}번</p>}
-    <h3>공단 해설</h3>
-    {item.explanation && <p>{item.explanation}</p>}
-    {item.notes?.map((img,i) => <Picture key={img.file} image={img} alt={item.id + '번 해설 그림 ' + (i+1)}/>)}
-    <Reference href={sources.koreanPdf}>원본 PDF · {item.page}쪽</Reference>
-  </div>
-}
 
 function timeLeft(seconds: number) {
   return [Math.floor(seconds / 60), seconds % 60].map(x => String(x).padStart(2, '0')).join(':')

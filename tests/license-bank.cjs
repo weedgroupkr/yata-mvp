@@ -30,6 +30,39 @@ test('November Korean bank is complete and matches the independently extracted P
   }
 })
 
+test('complete content, page references and images match the independently verified PDF export', () => {
+  // Only update with the output of scripts/license-bank/verify.py against the pinned source.
+  const digest = createHash('sha256').update(JSON.stringify(items))
+  for (const q of items) {
+    for (const f of [q.figure, ...(q.notes || [])].filter(Boolean)) {
+      digest.update(createHash('sha256').update(fs.readFileSync(base + f.file)).digest())
+    }
+  }
+  assert.equal(digest.digest('hex'), '9b9db22811ff6e99049c6ca0e6271ba33359c7b27d4862ab6d53f9a45db575f5')
+  assert.equal(items[417].explanation.split('\n').filter(s => s.startsWith('- ')).length, 6)
+  assert.ok(items[433].explanation.includes('( )'))
+  assert.equal(items[460].explanation.split('\n').length, 2)
+  assert.equal(items[920].table.rows.length, 5)
+  assert.equal(items[963].explanation, '')
+  assert.equal(items[963].notes[0].file, '964-note-1.jpg')
+})
+
+test('reject incomplete content and score only exact answer sets for all 1,136 items', () => {
+  for (const [id, changes] of [[1,{page:0}], [2,{explanation:' '}], [683,{answers:[1,1]}],
+    [921,{table:undefined}], [964,{notes:[]}], [982,{notes:items[981].notes.slice(1)}]]) {
+    const copy = items.slice()
+    copy[id-1] = {...copy[id-1], ...changes}
+    assert.throws(() => bank.validateBank(copy), /Unexpected question bank/)
+  }
+  for (const q of items) {
+    const key = q.answers.reduce((mask,n) => mask | (1 << (n-1)), 0)
+    for (let mask = 0; mask < 2**q.choices.length; mask++) {
+      const picks = q.choices.map((_,i) => i+1).filter(n => mask & (1 << (n-1)))
+      assert.equal(bank.matches(q,picks), mask === key, 'item ' + q.id + ' mask ' + mask)
+    }
+  }
+})
+
 test('each original figure, explanation image and numbered external movie is available', () => {
   const videos = require('../scripts/license-bank/videos.json')
   assert.equal(new Set(Object.values(videos).map(v=>v.post)).size,35)
