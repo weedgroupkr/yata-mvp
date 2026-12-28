@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { DomesticOnly, GuideLanguage } from '@/components/license-navigation'
 import { ArrowRight, BookOpen, Clock3, LibraryBig, ListChecks, Route } from 'lucide-react'
 import { bankStorage } from '@/lib/license-bank'
 import { categories, steps, writtenExam, type Category } from '@/lib/license'
@@ -72,9 +73,9 @@ export function LearningProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={{ ...progress, update }}>
       {children}
-      <p className={s.storage} role="status">{temporary
+      <DomesticOnly><p className={s.storage} role="status">{temporary
         ? '브라우저 저장소를 사용할 수 없어 이 화면을 이용하는 동안만 기록을 유지합니다.'
-        : '면허 종류, 학습 진도, 저장 문제, 오답과 최근 점수는 이 브라우저에만 저장됩니다. 같은 브라우저를 쓰는 사람과 기록이 공유됩니다.'}</p>
+        : '면허 종류, 학습 진도, 저장 문제, 오답과 최근 점수는 이 브라우저에만 저장됩니다. 같은 브라우저를 쓰는 사람과 기록이 공유됩니다.'}</p></DomesticOnly>
     </Context.Provider>
   )
 }
@@ -145,7 +146,7 @@ export function GuideMenu() {
         <Icon size={18} aria-hidden="true" />{label}
       </Link>
     ))}
-    <Link lang="en" className={s.english} href="/en/license" prefetch={false}>English</Link>
+    <GuideLanguage lang="en" className={s.english}>English</GuideLanguage>
   </nav>
     {path !== '/license/bank' && <ExamReminder/>}
   </>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, BookOpen, Flag } from 'lucide-react'
+import { ArrowRight, BookOpen, Flag, Globe2 } from 'lucide-react'
 import { mobileIssueFee, mobileTotal, sources, totalFee, won } from '@/lib/license'
 import { Checklist, ClassSummary } from './checklist'
 import { Reference } from './reference'
@@ -23,6 +23,11 @@ export default function LicensePage() {
       </div>
       <Road/>
     </header>
+    <Link className={s.abroad} href="/license/abroad" prefetch={false}>
+      <Globe2 size={21} aria-hidden="true"/>
+      <span>한국 면허를 해외 면허로 교환하기</span>
+      <ArrowRight size={18} aria-hidden="true"/>
+    </Link>
     <div className={s.overview}>
       <aside className={s.sidebar} aria-label="면허 선택과 비용">
         <ClassSummary/>

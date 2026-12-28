@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
 import { links } from '@/lib/english-license'
 import { steps } from '@/lib/license'
 import { Checklist } from '../checklist'
@@ -27,6 +29,9 @@ export default function Page() {
     <Intro label="Foreign license exchange" title="Exchange your license in Korea">
       You generally need a valid full license and Korean residence registration. Be ready to show that you obtained the license during a stay of more than 90 days in the issuing country. The 90-day rule concerns time spent in that country.
     </Intro>
+    <Link className={s.back} href="/en/license/abroad" prefetch={false}>
+      Moving overseas? Exchange a Korean license abroad <ArrowRight size={17} aria-hidden="true"/>
+    </Link>
     <div className={s.columns}>
       <div>
         <Issuer/>
