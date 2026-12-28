@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useLicenseChecklist } from '@/components/use-license-checklist'
 import { Printer } from 'lucide-react'
 import s from './guide.module.css'
 
@@ -15,21 +15,7 @@ export function Checklist({ name, title, items }: {
   items: Task[]
 }) {
   const key = 'yata:en:license:1:' + name
-  const [checked, setChecked] = useState<number[]>([])
-  const [temporary, setTemporary] = useState(false)
-
-  useEffect(() => {
-    try {
-      const stored = JSON.parse(sessionStorage.getItem(key) || '[]')
-      if (Array.isArray(stored)) setChecked(items.map((_,i) => i).filter(i => stored.includes(i)))
-    } catch { setTemporary(true) }
-  }, [key, items])
-
-  function toggle(i: number) {
-    const next = checked.includes(i) ? checked.filter(n => n !== i) : [...checked, i]
-    setChecked(next)
-    try { sessionStorage.setItem(key, JSON.stringify(next)) } catch { setTemporary(true) }
-  }
+  const { checked, toggle, temporary } = useLicenseChecklist(key, items.length)
 
   return <section className={s.tasks}>
     <div className={s.row}>

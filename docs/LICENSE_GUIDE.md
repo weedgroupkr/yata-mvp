@@ -76,3 +76,10 @@
 - 단기 운전은 [도로교통법 제96조](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1030973589)와 [법제처 안내](https://www.easylaw.go.kr/CSP/csp7/intlLifeLawDetail/getIntlLifeLawDetail.do?csmfldSeq=2332&itrfldNo=1&itritmNo=1&itrrlNo=1&lang=en)를 대조한다. 교환 시 시험 면제 목록을 방문 운전 자격 판단에 사용하지 않는다.
 - [영어 원본 공지](https://www.safedriving.or.kr/subExamBoard/selectSubExamBoardEngInfo.do?bbscttSn=1958&menuCd=MN-PO-1152)의 게시물 번호, 첨부파일 주소, 시행일과 각 쪽의 첫 문항 번호를 함께 갱신한다. 2026년 11월 30일 시행본은 372쪽, 1,136문항이다. 영문 PDF에서 각 쪽의 문항 번호와 정답 칸 수가 일치하고 번호가 1부터 연속인지 확인한다. 다운로드되는 브라우저를 위해 실제 쪽수도 표시한다. 한국어 PDF와 쪽수가 다르다.
 - `tests/license.cjs`와 `tests/browser/english-license.cjs`에서 발급지 변경 시 지역 초기화, 예외, 별도 체크리스트, 문제 번호 경계, 한국어 복귀를 검사한다. 공식 외부 링크와 영문 PDF 판본은 개정 때 다시 확인한다.
+
+## 한국 면허의 해외 교환
+
+- `/license/abroad`와 `/en/license/abroad`는 한국에서 시험을 통과한 일반 승용차 운전자를 다룬다. [공단의 해외 교환 관련 안내](https://www.safedriving.or.kr/diGuide/selectDiGuide08.do?menuCd=MN-PO-1213)에 따라 목적지 관할청의 기준을 확인한다. 외국 면허의 국내 교환용 국가 목록과 영문운전면허증 인정 지역을 해외 교환 판단에 쓰지 않는다.
+- `lib/license-abroad.ts`의 지역별 링크에서 시험, 서류와 신청일 기준을 대조해 두 언어의 문구와 검토일을 함께 변경한다. 현지 운전 허용 기한과 면허 교환 신청 기한을 구분한다. [텍사스 DPS 원문](https://www.dps.texas.gov/section/driver-license/moving-texas-guide-driver-licenses-and-ids)의 원본 반납 조건, [온타리오 DriveTest](https://drivetest.ca/licences/exchanges-foreign-licences/licence-exchanges-cars-trucks-vans/)의 South Korea 항목, [NSW 시행일](https://www.nsw.gov.au/driving-boating-and-transport/driver-and-rider-licences/visiting-moving-nsw/moving-overseas-licence/test-exemptions)을 별도로 확인한다.
+- 기존 지역 ID는 공유 URL의 해시와 탭별 준비 기록에 쓰인다. 다른 지역에 재사용하지 않는다. 항목 순서나 의미를 바꿀 때는 준비 기록 키 버전을 올린다. 지역 정보는 URL 조각에만 포함하고, 준비 상태는 현재 탭의 sessionStorage에 둔다.
+- `tests/license.cjs`와 `tests/browser/license-abroad.cjs`에서 지역 구분, 시행일, 언어 전환, 기록 분리, 미등록 지역과 양방향 이동을 검사한다. 링크를 수정할 때는 공식 기관의 페이지 제목과 본문도 확인한다.

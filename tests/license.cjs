@@ -17,6 +17,30 @@ const { categories, steps, totalFee, mobileTotal, writtenExam, sources, won } = 
 const { questions, topics, trafficLaw, updateMistakes, readPractice } = load('lib/license-study.ts')
 const { links, englishBank, englishPage } = load('lib/english-license.ts')
 const { issuers, regions, writtenRule } = load('lib/license-exchange.ts')
+const { destinations, otherDestination, findDestination, resources } = load('lib/license-abroad.ts')
+
+test('outbound guide resolves only documented destinations with bilingual sources', () => {
+  const all = [...destinations, otherDestination]
+  assert.equal(new Set(all.map(d => d.id)).size, all.length)
+  for (const place of all) {
+    assert.match(place.id, /^[a-z-]+$/)
+    assert.equal(findDestination(place.id), place)
+    assert.ok(place.sources.length)
+    for (const lang of ['ko','en']) {
+      for (const field of ['name','rule','action']) assert.ok(place[field][lang].trim())
+    }
+  }
+  for (const item of [...Object.values(resources), ...all.flatMap(d => d.sources)]) {
+    assert.ok(item.title.ko && item.title.en)
+    assert.equal(new URL(item.href).protocol,'https:')
+  }
+  for (const unknown of ['', 'Texas', 'usa', 'constructor', '__proto__']) assert.equal(findDestination(unknown), undefined)
+  assert.match(findDestination('texas').rule.en, /surrender/)
+  assert.match(findDestination('california').rule.en, /both knowledge and driving tests/)
+  assert.match(findDestination('tokyo').rule.ko, /합산 3개월/)
+  assert.match(findDestination('nsw').rule.ko, /2027년 1월 1일/)
+  assert.match(findDestination('nsw').rule.en, /1 January 2027/)
+})
 
 test('English question numbers match the dated 372-page PDF without accepting invalid input', () => {
   assert.match(links.english, /bbscttSn=1958&/)
