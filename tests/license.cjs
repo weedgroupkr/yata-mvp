@@ -24,7 +24,7 @@ test('first license guide covers the test center path and its itemized fees', ()
   assert.equal(won(steps[0].fee), '무료')
   assert.equal(categories.first.passing, 70)
   assert.equal(categories.second.passing, 60)
-  assert.deepEqual({ ...writtenExam }, { count: 40, minutes: 40 })
+  assert.deepEqual({ ...writtenExam }, { count: 40, minutes: 40, maxScore: 100 })
   for (const step of steps) assert.ok(step.detail && step.bring && Object.values(sources).includes(step.source))
   for (const [key,url] of Object.entries(sources)) {
     if (key === 'koreanPdf') assert.equal(url, 'https://www.koroad.or.kr/file/FileDown.do?atchFileId=FID00143753&fileSn=0')

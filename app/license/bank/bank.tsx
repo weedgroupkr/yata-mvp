@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Bookmark, Check, Clock3, Minus, X } from 'lucide-react'
 import { categories, sources, writtenExam } from '@/lib/license'
-import { bankPath, choose, emptyProgress, finish, isAnswered, kind, matches, promptText, replaceMovie, resultsByType, rule, summary, validateBank,
+import { bankPath, choose, emptyProgress, finish, isAnswered, kind, matches, mockSubject, promptText, replaceMovie, resultsByType, rule, summary, validateBank,
   type Item, type Progress, type Round } from '@/lib/license-bank'
 import { useLearning } from '../progress'
 import { Reference } from '../reference'
@@ -84,9 +84,15 @@ function Session({ items, progress, setProgress }: {
         setProgress(prev => prev.round?.deadline === deadline ? finish(prev, items, true) : prev)
       }
     }
+    // A restored round can end between two one-second display updates.
+    const alarm = window.setTimeout(tick, Math.max(0, deadline - Date.now()))
     const interval = window.setInterval(tick, 1000)
     document.addEventListener('visibilitychange', tick)
-    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', tick) }
+    return () => {
+      window.clearTimeout(alarm)
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', tick)
+    }
   }, [deadline, items, setProgress])
 
   const index = review ?? round?.index ?? 0
@@ -141,19 +147,21 @@ function Session({ items, progress, setProgress }: {
   }
 
   function results(r: Round) {
-    const { correct, score, wrong, incomplete, questions } = summary(items,r)
+    const { correct, score, passed, wrong, incomplete, questions } = summary(items,r)
+    const care = questions.filter(q => mockSubject(q.id) === 'care')
     const missed = wrong.map(q => q.id)
     return <section className={s.result}>
       <span className={g.eyebrow}>{r.deadline ? '야타 모의고사 결과' : '학습 결과'}</span>
-      <h1 ref={heading} tabIndex={-1}>{r.deadline ? score + '점 / 100점' : questions.length + '문제 중 ' + correct + '문제 정답'}</h1>
+      <h1 ref={heading} tabIndex={-1}>{r.deadline ? score + '점 / ' + writtenExam.maxScore + '점' : questions.length + '문제 중 ' + correct + '문제 정답'}</h1>
       {r.deadline && <>
-        {r.timedOut && <p role="status">40분이 지나 자동으로 제출했어요.</p>}
-        <p>{r.target === categories.first.passing ? '1종' : '2종'} 보통 연습 기준 {r.target}점{score >= r.target ? '을 충족했어요.' : '까지 ' + (r.target - score) + '점 남았어요.'} 실제 시험 결과와 다를 수 있습니다.</p>
+        {r.timedOut && <p role="status">{writtenExam.minutes}분이 지나 자동으로 제출했어요.</p>}
+        <p><strong>{r.target === categories.first.passing ? categories.first.title : categories.second.title} 연습 기준 {r.target}점{passed ? '을 충족했어요.' : '까지 ' + (r.target - score) + '점 남았어요.'}</strong> 실제 시험 결과와 다를 수 있습니다.</p>
         <div className={s.totals}>
           <span>정답 <b>{correct}</b></span>
           <span>오답 <b>{wrong.length - incomplete.length}</b></span>
           <span>미완료 <b>{incomplete.length}</b></span>
         </div>
+        {care.length > 0 && <p>차량 관리·점검 {care.length}문항 중 {care.filter(q => matches(q, r.selections[q.id])).length}문항 정답</p>}
         {!!incomplete.length && <p>미완료는 0점입니다. 해당 문제의 이전 학습 기록은 유지됩니다.</p>}
       </>}
       {!wrong.length && <p>모두 맞혔어요. 다른 문제에도 도전해 보세요.</p>}
