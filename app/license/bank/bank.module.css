@@ -122,7 +122,22 @@
 .explain strong { color: var(--orange); }
 .explain[data-correct=true] strong { color: var(--green); }
 .explain h3 { font-size: 16px; margin: 15px 0 4px; }
-.explain p { color: #304d51; font-size: 15px; white-space: pre-line; }
+.explain p, .inlineText, .signNote { margin: 6px 0; color: #304d51; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+.inlineFigure { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 7px; margin: 0 3px; vertical-align: middle; border: 1px solid var(--border); border-radius: 9px; color: var(--green); background: white; cursor: zoom-in; }
+.sequence { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); }
+.comparison { width: 100%; margin: 14px 0; table-layout: fixed; border-collapse: collapse; background: white; line-height: 1.6; font-size: 14px; word-break: normal; overflow-wrap: anywhere; }
+.comparison caption { text-align: left; margin-bottom: 8px; color: #304d51; }
+.comparison th, .comparison td { text-align: left; border: 1px solid #cddedc; padding: clamp(5px,1.3vw,12px); vertical-align: top; white-space: pre-line; }
+.comparison th { color: #164f49; background: #e4f1ee; }
+.comparison th:first-child { width: 22%; }
+.symbol { white-space: nowrap; }
+.symbol [role=alert] { white-space: normal; }
+@media (max-width: 480px) {
+  .comparison { width: calc(100% + 18px); margin-inline: -9px; }
+  .comparison th { font-size: 13px; padding-inline: 3px; letter-spacing: -.035em; word-break: keep-all; }
+  .comparison th:first-child { width: 24%; }
+  .comparison td { padding-inline: 4px; }
+}
 .controls { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .controls button { min-width: 120px; }
 .confirm .buttons, .result .buttons { margin-top: 16px; }
