@@ -29,7 +29,8 @@ export default function WrittenPage() {
     <details className={s.examPrep}>
       <summary>필기시험 당일 준비물과 접수 방법</summary>
       <p>응시 전 교통안전교육과 신체검사를 마치고 신분증, 응시원서, 최근 6개월 안에 찍은 여권용 컬러사진 3매(3.5 × 4.5cm)를 준비하세요.</p>
-      <p>1·2종 보통 학과시험 응시료는 10,000원입니다. 시험장에서 당일 현장 접수하므로 방문 전 시험장별 접수 시간을 확인하세요.</p>
+      <p>1·2종 보통 학과시험 응시료는 10,000원입니다. 평일은 당일 현장 접수하며 토요 특별시험은 지정 시험장별로 예약 여부가 다릅니다.</p>
+      <Link className={s.inline} href="/license/test-prep#written" prefetch={false}>필기 공부 순서와 시험장별 공지 <ArrowRight size={16} aria-hidden="true"/></Link>
       <Reference href={sources.written}>시험장별 학과시험 시간 확인</Reference>
       <Reference href={sources.papers}>공단 준비물 확인</Reference>
     </details>

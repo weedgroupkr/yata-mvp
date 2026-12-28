@@ -1,0 +1,132 @@
+.prep {
+  --pine: #10594f;
+  --ink: #14343a;
+  --line: #d5e3df;
+  margin: 28px 0 16px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.prep svg { flex: none; }
+.prep :is(a, button, select, input):focus-visible { outline: 3px solid #b34312; outline-offset: 3px; }
+.prep a, .prep button, .head, .count, .actions, .end, .prep header strong, .side h2 {
+  display: flex; align-items: center; gap: 8px;
+}
+.prep :is(a,button) { min-height: 44px; color: var(--pine); font-size: 15px; font-weight: 700; line-height: 1.35; }
+.prep a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.prep button { border-radius: 12px; padding: 10px 14px; border: 1px solid #91b2ab; background: white; justify-content: center; cursor: pointer; }
+.prep button:hover:enabled { background: #e8f5ef; color: var(--pine); }
+.prep h2 { font-size: 23px; line-height: 1.3; }
+.prep h3 { font-size: 18px; margin: 0; letter-spacing: -.025em; line-height: 1.4; }
+.prep p { margin: 7px 0 0; line-height: 1.64; }
+.prep .small { font-size: 14px; color: #42575c; }
+.prep .back { margin-bottom: 12px; width: fit-content; }
+.prep header strong { font-size: 15px; color: #ad390e; }
+.head, .end, .count { justify-content: space-between; }
+.prep header h1 { margin: 9px 0 0; font-size: clamp(29px,4.1vw,48px); line-height: 1.2; text-wrap: balance; }
+.tools { display: flex; align-items: center; gap: 14px; flex: none; flex-wrap: wrap; }
+.tools a { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #89afa5; }
+.end a { flex: none; }
+.prep header p { font-size: 17px; }
+.tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; margin: 23px 0; padding: 5px; background: #edf3f1; border-radius: 16px; }
+.tabs a { justify-content: center; color: #375854; padding: 8px 4px; border-radius: 12px; min-height: 50px; text-align: center; font-size: 16px; }
+.tabs span { display: grid; place-items: center; border: 1px solid #92b1aa; border-radius: 50%; font-size: 12px; width: 22px; height: 22px; }
+.tabs a[aria-current] { background: var(--pine); color: white; }
+.tabs a[aria-current] span { background: #fff; border-color: white; color: #11504a; }
+.columns { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(300px,1fr); gap: 22px; align-items: start; }
+.lesson, .side { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; }
+.panel, .center, .practice, .retake, .booking { padding: 25px; border-radius: 20px; border: 1px solid var(--line); }
+.panel ol { padding: 0; margin: 18px 0 0; list-style: none; }
+.panel li { display: flex; gap: 13px; padding: 17px 0; border-top: 1px solid var(--line); }
+.panel li > b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 10px; color: var(--pine); background: #e2f3eb; flex: none; font-size: 15px; }
+.panel li p { margin: 4px 0 0; }
+.panel .resources { border-top: 1px solid var(--line); padding-top: 8px; }
+.resources { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 8px; }
+.resources a { text-decoration: underline; text-decoration-color: #89afa5; text-underline-offset: 4px; }
+.center { background: #e9f5ef; border-color: #cae4d9; }
+.side h2 { font-size: 20px; }
+.side p { font-size: 15px; }
+.select { position: relative; margin: 13px 0; }
+.select select, .retake input {
+  width: 100%; min-width: 0; min-height: 48px; padding: 12px; font: inherit; font-size: 16px;
+  border: 1px solid #68988e; border-radius: 11px; background: white; color: #143f39;
+}
+.select select { appearance: none; cursor: pointer; padding-right: 38px; font-weight: 700; text-overflow: ellipsis; }
+.select svg { position: absolute; right: 12px; top: calc(50% - 9px); pointer-events: none; }
+.centerName { font-size: 18px; display: block; }
+.centerName + p { margin-top: 2px; color: #214543; }
+.prep h3.routeTitle { margin: 12px 0 8px; font-size: 15px; }
+.routes { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.routes a { background: white; border: 1px solid #a1c4b9; border-radius: 10px; gap: 5px; justify-content: center; }
+.prep .alert { background: white; color: #8f300b; padding: 12px 14px; border-radius: 12px; font-weight: 700; }
+.retake label, .retake strong { display: block; margin: 14px 0 5px; font-size: 15px; color: var(--pine); font-weight: 700; }
+.retake input { display: block; box-sizing: border-box; max-width: 100%; }
+.retake input::-webkit-date-and-time-value { text-align: left; }
+.practice { background: #fff4e6; border-color: #f5dfc3; }
+.practice h2 { scroll-margin-top: 106px; }
+.prep button.shortcut { border: none; padding: 5px 0; font-weight: bold; }
+.prep .shortcut svg { transform: rotate(90deg); }
+.count { color: #8b390d; font-size: 14px; margin-top: 18px; }
+.practice progress { width: 100%; height: 10px; accent-color: var(--pine); display: block; margin: 8px 0 15px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+.choices button:disabled { cursor: default; opacity: 1; }
+.choices button[aria-pressed=true], .actions button:first-child { color: white; background: var(--pine); border-color: var(--pine); }
+.feedback { margin: 14px 0; padding: 16px; background: white; border-radius: 14px; }
+.feedback strong { color: var(--pine); }
+.feedback[data-correct=false] strong { color: #ac380d; }
+.actions { flex-wrap: wrap; }
+.end { margin-top: 18px; }
+.printOnly { display: none; }
+@media (max-width: 900px) {
+  .head { display: block; }
+  .tools { margin-top: 10px; gap: 6px 16px; }
+  .columns { gap: 15px; grid-template-columns: minmax(0,1fr) 285px; }
+  .panel, .center, .practice, .retake, .booking { padding: 18px; border-radius: 16px; }
+}
+@media (max-width: 740px) {
+  .prep { margin-top: 18px; }
+  .prep header p { font-size: 16px; }
+  .prep h2 { font-size: 20px; }
+  .tools button, .tools a { gap: 5px; font-size: 14px; }
+  .tools button { padding: 8px 10px; }
+  .columns { grid-template-columns: minmax(0,1fr); }
+  .columns[data-intro=true] .side { grid-row: 1; }
+  .routes { grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); }
+  .panel li { display: block; }
+  .panel li b { float: left; width: 24px; height: 24px; margin-right: 8px; }
+  .panel li p { clear: both; margin-top: 9px; }
+  .end { display: block; }
+  .end a { margin-top: 8px; }
+  .tabs { gap: 1px; margin: 16px 0; padding: 4px; }
+  .tabs a { flex-direction: column; gap: 4px; padding: 7px 1px; font-size: 14px; letter-spacing: -.035em; }
+  .tabs span { width: 19px; height: 19px; font-size: 11px; }
+  .choices { gap: 8px; }
+  .choices button { font-size: 14px; padding: 8px 3px; }
+}
+@media (max-width: 390px) {
+  .tabs a { font-size: 12px; }
+  .tools { gap: 4px 10px; }
+  .tools button svg { display: none; }
+  .prep header h1 { font-size: 26px; }
+  .panel, .center, .practice, .retake, .booking { padding: 15px; }
+}
+@media print {
+  :global(main):has(> .prep) > :not(.prep),
+  :global(body):has(.prep) :is(nav,footer,:global(.header),:global(.bottomNav),:global(.skipLink)),
+  .prep :is(a,button,header p,.tools,.select,.interactive,.resources,.retake,.end,.center .small,.side) { display: none !important; }
+  .prep, .prep header { margin: 0; }
+  .prep header h1 { font-size: 18pt; margin: 5pt 0; }
+  .prep h2 { font-size: 14pt; }
+  .prep h3, .prep strong, .prep .centerName { font-size: 11pt; }
+  .prep :is(p,.small,.side p,li) { font-size: 10pt; line-height: 1.4; }
+  .prep .printOnly, .columns, .side, .lesson { display: block; }
+  .prep section { border-radius: 6pt; padding: 10pt; margin-top: 8pt; }
+  .prep section:not(.practice), .prep li { break-inside: avoid; }
+  .prep .practice { break-before: page; }
+  .prep ol { margin: 8pt 0; }
+  .printOnly { padding-left: 15pt; }
+  .lesson > .printOnly { margin-top: 10pt; padding: 0 8pt; }
+  .printOnly li + li { margin-top: 10pt; }
+  .panel li { padding: 7pt 0; }
+}

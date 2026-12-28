@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Globe2, MessageCircle, Printer } from 'lucide-react'
 import { abroadReview, destinations, findDestination, otherDestination, resources, type Language } from '@/lib/license-abroad'
-import { useDestinationId } from './license-navigation'
+import { useGuideHash } from './license-navigation'
 import { useLicenseChecklist } from './use-license-checklist'
 import s from './license-abroad.module.css'
 
@@ -61,7 +61,7 @@ function Preparation({ lang, id }: { lang: Language; id: string }) {
 
 export function AbroadGuide({ lang }: { lang: Language }) {
   const ko = lang === 'ko'
-  const place = findDestination(useDestinationId())
+  const place = findDestination(useGuideHash())
   const options = [...destinations].sort((a, b) => a.name[lang] < b.name[lang] ? -1 : 1)
   return <article className={s.abroad}>
     {!ko && <Link href="/en/license" className={s.back}><ArrowLeft size={18} aria-hidden="true"/>All guides</Link>}

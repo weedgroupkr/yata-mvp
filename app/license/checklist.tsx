@@ -47,6 +47,12 @@ export function Checklist() {
     <ol>
       {steps.map((step, index) => {
         const completed = done.includes(step.id)
+        const followup = {
+          safety: ['visit', '첫 방문 순서'], health: ['visit', '신체검사장 확인'],
+          written: ['written', '필기 공부 순서'], course: ['course', '장내기능 감점 연습'],
+          permit: ['permit', '동승자와 표지 확인'], road: ['road', '주행 코스와 감점 연습'],
+          issue: null,
+        }[step.id]
         const hint = step.id === 'written'
           ? `${writtenExam.count}문항 · ${writtenExam.minutes}분 · ${categories[category].passing}점 이상 합격` : step.hint
         return <li key={step.id} data-complete={completed}>
@@ -68,6 +74,10 @@ export function Checklist() {
               <p><b>준비물</b> {step.bring}</p>
               <Reference href={step.source}>{step.link}</Reference>
               {step.id === 'written' && <Link href="/license/written" className={s.inline}>필기 자료 보기 <ArrowRight size={16} aria-hidden="true"/></Link>}
+              {followup && <Link className={s.inline} prefetch={false} href={'/license/test-prep#' + followup[0]}>
+                {followup[1]}
+                <ArrowRight size={16} aria-hidden="true"/>
+              </Link>}
             </div>
           </details>
         </li>

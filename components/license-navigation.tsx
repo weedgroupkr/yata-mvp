@@ -9,7 +9,7 @@ function subscribe(notify: () => void) {
   return () => window.removeEventListener('hashchange', notify)
 }
 
-export function useDestinationId() {
+export function useGuideHash() {
   return useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => '')
 }
 
@@ -27,11 +27,12 @@ export function GuideLanguage({ lang, className, children }: {
   className: string
   children: ReactNode
 }) {
-  const abroad = useAbroad()
-  const id = useDestinationId()
+  const path = usePathname()
+  const id = useGuideHash()
   const root = lang === 'en' ? '/en/license' : '/license'
   const hash = /^[a-z-]+$/.test(id) ? '#' + id : ''
-  return <Link href={abroad ? root + '/abroad' + hash : root}
+  const subpage = path.match(/\/(abroad|test-prep)$/)?.[0]
+  return <Link href={subpage ? root + subpage + hash : root}
     className={className} lang={lang} hrefLang={lang} prefetch={false}>
     {children}
   </Link>

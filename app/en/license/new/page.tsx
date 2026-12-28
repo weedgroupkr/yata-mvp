@@ -33,6 +33,7 @@ export default function Page() {
           <p>Bring your original residence card and passport. If you already hold a full foreign license, you may be able to skip the driving tests.</p>
           <NextGuide href="exchange">Check the exchange route</NextGuide>
         </section>
+        <NextGuide href="test-prep">Find a test center and practice driving test scenarios</NextGuide>
         <Checklist items={list} name="first" title="Seven steps at a test center"/>
         <section className={s.block}>
           <h2>Which ordinary license?</h2>

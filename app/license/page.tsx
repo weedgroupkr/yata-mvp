@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, BookOpen, Flag, Globe2 } from 'lucide-react'
+import { ArrowRight, BookOpen, Flag, Globe2, MapPinned } from 'lucide-react'
 import { mobileIssueFee, mobileTotal, sources, totalFee, won } from '@/lib/license'
 import { Checklist, ClassSummary } from './checklist'
 import { Reference } from './reference'
@@ -23,11 +23,18 @@ export default function LicensePage() {
       </div>
       <Road/>
     </header>
-    <Link className={s.abroad} href="/license/abroad" prefetch={false}>
-      <Globe2 size={21} aria-hidden="true"/>
-      <span>한국 면허를 해외 면허로 교환하기</span>
-      <ArrowRight size={18} aria-hidden="true"/>
-    </Link>
+    <div className={s.moreGuides}>
+      <Link className={s.prep} href="/license/test-prep" prefetch={false}>
+        <MapPinned size={23} aria-hidden="true"/>
+        <span>시험장 찾기와 실전 준비<small>27개 시험장 · 기능·도로주행 감점 연습</small></span>
+        <ArrowRight size={18} aria-hidden="true"/>
+      </Link>
+      <Link className={s.abroad} href="/license/abroad" prefetch={false}>
+        <Globe2 size={21} aria-hidden="true"/>
+        <span>한국 면허를 해외 면허로 교환하기</span>
+        <ArrowRight size={18} aria-hidden="true"/>
+      </Link>
+    </div>
     <div className={s.overview}>
       <aside className={s.sidebar} aria-label="면허 선택과 비용">
         <ClassSummary/>
