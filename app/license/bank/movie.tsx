@@ -37,7 +37,7 @@ export function Movie({ item, graded, exam, canReplace, replace }: {
   return <div className={s.movie}>
     <div className={s.screen}>
       <video ref={player} controls={state === 'active'} playsInline preload="none"
-        aria-label={`공단 ${item.id}번 문제 영상`}
+        aria-label={exam ? '모의고사 문제 영상' : `공단 ${item.id}번 문제 영상`}
         onError={() => setState('error')} onEnded={() => setState('ended')}
         onPlaying={() => setState('active')}/>
       {state !== 'active' && <button type="button" className={s.play} onClick={play}>
@@ -46,10 +46,9 @@ export function Movie({ item, graded, exam, canReplace, replace }: {
       </button>}
     </div>
     {failed && <p role="alert">영상을 재생할 수 없어요. 연결을 확인하고 다시 시도하거나 공단 원본을 내려받아 주세요.</p>}
-    <p>한국도로교통공단 제공 · MP4 변환<br/>
-      재생 시 데이터가 사용됩니다.{exam && <><br/>시험 시간은 계속 흐릅니다.</>}</p>
-    <a href={url} target="_blank" rel="noreferrer">공단 원본 다운로드 · {video.format} <ExternalLink size={16} aria-label="새 창"/></a>
-    {item.id === 986 && <p>공단에서 내려받은 파일명에 998이 표시될 수 있습니다. 이 영상은 986번 주거지역 문제에 사용합니다.</p>}
+    {exam ? <p>영상 재생 중에도 시험 시간은 흐릅니다.</p> : <p>한국도로교통공단 제공 · MP4 변환<br/>재생 시 데이터가 사용됩니다.</p>}
+    {(!exam || failed) && <a href={url} target="_blank" rel="noreferrer">공단 원본 다운로드 · {video.format} <ExternalLink size={16} aria-label="새 창"/></a>}
+    {item.id === 986 && !exam && <p>공단에서 내려받은 파일명에 998이 표시될 수 있습니다. 이 영상은 986번 주거지역 문제에 사용합니다.</p>}
     {failed && video.format === 'WMV' && exam && <>
       <button className={g.secondary} type="button" disabled={!canReplace} onClick={replace}>MP4 문제로 교체</button>
       <p>{canReplace ? '재생이 어려우면 같은 배점의 다른 동영상 문제로 바꿀 수 있어요.' : '교체하려면 선택한 답을 한 번 더 눌러 취소하세요.'}</p>

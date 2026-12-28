@@ -93,13 +93,9 @@
 .study > .row { min-height: 44px; }
 .study > progress { margin-top: 6px; }
 .timer { font-size: 17px; font-variant-numeric: tabular-nums; }
-.examTools { display: flex; align-items: center; gap: 18px; }
-.examTools .batch { font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-.timer[data-urgent=true] { color: var(--orange); }
 .card, .result { padding: 22px 32px 28px; border: 1px solid var(--border); border-radius: 22px; }
 .save { gap: 5px; }
 .save[aria-pressed=true] { color: var(--orange); }
-.card .examTarget { font-size: 14px; font-variant-numeric: tabular-nums; }
 .card h1, .result h1, .card [role=status] { scroll-margin-top: 240px; outline: none; }
 .card [role=status] { scroll-margin-top: 140px; }
 .study .card h1 { font-size: clamp(19px, 2.6vw, 24px); line-height: 1.5; letter-spacing: -.035em; margin-top: 6px; white-space: pre-line; }
@@ -190,8 +186,25 @@
 .result .buttons + h2 { margin: 28px 0 6px; font-size: 21px; }
 .numbers { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 6px; margin: 14px 0; }
 .numbers button { min-height: 44px; border-radius: 10px; background: white; color: var(--ink); border: 1px solid #bacdcb; display: flex; align-items: center; justify-content: center; gap: 3px; font-weight: 700; }
-.numbers button[data-mark=filled] { background: #e1f1ed; color: var(--green); }
-.numbers button[aria-current] { outline: 2px solid var(--green); }
+.card.examCard { padding: 0 0 24px; border: 0; border-radius: 0; }
+.card.examCard h1 { font-size: clamp(19px, 2.3vw, 24px); line-height: 1.48; letter-spacing: -.035em; margin-top: 5px; white-space: pre-line; scroll-margin-top: 79px; }
+.examCard .options button { font-size: 17px; padding: 12px 14px; scroll-margin-block: 15px; }
+.examCard .options button[aria-pressed=true] { background: #e1f3ef; box-shadow: inset 0 0 0 1px #197363; }
+.examCard .hint { margin: 16px 0 8px; }
+.examCard .figure span { min-height: 32px; }
+[data-large=true] .examCard h1 { font-size: clamp(23px,3vw,29px); }
+[data-large=true] .examCard .options button, [data-large=true] .examCard .context { font-size: 21px; }
+@media (min-width: 1120px) {
+  .visualItem { display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); align-items: start; gap: 22px; margin-top: 18px; }
+  .visualItem .hint, .visualItem .figure, .visualItem .movie { margin-top: 0; }
+  .visualItem .context { margin-top: 6px; }
+  .visualItem .options button { padding: 10px 12px; gap: 9px; }
+  .visualItem .screen video { max-height: 40vh; }
+}
+@media (max-width: 715px) {
+  .examCard .options button { font-size: 16px; padding: 11px; }
+  .examCard .hint { font-size: 13px; }
+}
 .empty { text-align: center; padding: 54px 8px; }
 .empty button { margin-top: 15px; }
 .source { font-size: 14px; border-top: 1px solid var(--border); padding: 20px 0; margin-top: 12px; }
@@ -254,8 +267,6 @@
   .byType button, .byType b { width: 70px; }
   .dialog { padding: 12px 14px 16px; }
   .study > .row { font-size: 14px; gap: 4px; }
-  .examTools { gap: 10px; }
-  .examTools .timer { font-size: 15px; gap: 4px; }
   .tabs button span { display: block; }
   .progress .buttons svg { display: none; }
   .controls button { padding-inline: 6px; }
