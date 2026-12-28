@@ -7,6 +7,7 @@
 | `/license` | 면허 종류 비교, 단계별 준비물·비용 확인, 진행 상태 표시 | `lib/license.ts`, `app/license/page.tsx`, `app/license/checklist.tsx` |
 | `/license/written` | 시험 기준 확인, 공단 자료 열기, 주제별 요약 읽기와 인쇄 | `app/license/written/`, `lib/license.ts`, `lib/license-study.ts` |
 | `/license/bank` | 한국어 공단 문제 검색, 유형별 연습, 40분 모의고사, 채점과 해설 | `app/license/bank/`, `lib/license-bank.ts`, `public/bank/20261130/` |
+| `/en/license` | 외국인용 영어 안내와 신규 취득, 교환, 단기 방문, 필기자료 | `app/en/license/`, `lib/english-license.ts`, `lib/license-exchange.ts` |
 | `/license/practice` | 야타 자체 문제 풀기, 잠시 멈추고 이어 풀기, 해설과 근거 확인, 오답만 다시 풀기 | `app/license/practice/`, `lib/license-study.ts` |
 
 ## 소비자 흐름 점검
@@ -66,3 +67,12 @@
 - 단계 및 문항 ID는 저장된 진도와 오답의 기준이다. 뜻이 바뀌는 경우 새 ID를 부여한다. 면허 종류, 완료 단계, 아직 틀린 문제의 ID는 브라우저 저장소의 `yata:license:v1`에만 보관한다. 브라우저를 공유하면 기록이 함께 보인다.
 - `tests/license.cjs`와 `tests/browser/license.cjs`의 문항 수와 정답 기대값을 확인한다. `npm test`, `npm run typecheck`, `npm run build`를 실행하고 [브라우저 검사](../DEPLOY_TEST.md)를 진행한다. 자동화에서는 외부 주소를 확인하므로 공단의 실제 게시물과 첨부 파일은 따로 확인한다.
 - A4 인쇄본에서 두 면허의 기준, 본문, 출처 링크가 잘리는지 확인한다. 주제를 늘릴 때는 페이지 나눔과 인쇄 분량 검사도 함께 검토한다.
+
+## 외국인을 위한 영어 가이드
+
+- `/en/license`에서 신규 취득(`new`), 교환(`exchange`), 방문 운전(`visit`), 영어 필기자료(`written`)로 이동한다. 한국어 가이드와 시험 기록은 그대로 둔다. 준비물 체크는 탭의 `sessionStorage`에 항목 번호만 보관한다. 체크리스트 순서를 바꾸면 저장 키 버전도 올린다.
+- 신규 면허는 [법제처 연령·등록 요건](https://www.easylaw.go.kr/CSP/csp7/intlLifeLawDetail/getIntlLifeLawDetail.do?csmfldSeq=2496&lang=en), [공단 절차](https://www.safedriving.or.kr/enGuide/selectEnGuide01.do), [한국어 수수료표](https://www.safedriving.or.kr/dtGuide/selectDtGuide17.do?menuCode=MN-PO-1117)를 대조한다. 일반 신체검사는 한국어 수수료표의 7,000원을 적용했다. 영문 절차에 남은 6,000원과 다르다.
+- 2026년 4월 6일 [경찰청 고시 제2026-6호](https://www.law.go.kr/admRulInfoP.do?admRulSeq=2100000277080)와 [공단 인정 목록](https://www.safedriving.or.kr/diGuide/selectDiGuide07Pop.do)의 133개 항목 중 인도·이라크·멕시코·캐나다·미국은 세부 지역을 확인한다. 외국 면허 발급지별 통상 필기시험 규칙만 표시한다. 뉴질랜드, 미국 일부 주, 체류자격과 가족 예외는 [한국어 교환 요건](https://www.safedriving.or.kr/diGuide/selectDiGuide05.do?menuCode=MN-PO-1213)과 [유의사항](https://www.safedriving.or.kr/diGuide/selectDiGuide08.do)을 함께 확인한다. 인디애나는 인정 목록에 없고 공단이 별도로 필기를 안내하므로 면제를 표시하지 않는다.
+- 단기 운전은 [도로교통법 제96조](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1030973589)와 [법제처 안내](https://www.easylaw.go.kr/CSP/csp7/intlLifeLawDetail/getIntlLifeLawDetail.do?csmfldSeq=2332&itrfldNo=1&itritmNo=1&itrrlNo=1&lang=en)를 대조한다. 교환 시 시험 면제 목록을 방문 운전 자격 판단에 사용하지 않는다.
+- [영어 원본 공지](https://www.safedriving.or.kr/subExamBoard/selectSubExamBoardEngInfo.do?bbscttSn=1958&menuCd=MN-PO-1152)의 게시물 번호, 첨부파일 주소, 시행일과 각 쪽의 첫 문항 번호를 함께 갱신한다. 2026년 11월 30일 시행본은 372쪽, 1,136문항이다. 영문 PDF에서 각 쪽의 문항 번호와 정답 칸 수가 일치하고 번호가 1부터 연속인지 확인한다. 다운로드되는 브라우저를 위해 실제 쪽수도 표시한다. 한국어 PDF와 쪽수가 다르다.
+- `tests/license.cjs`와 `tests/browser/english-license.cjs`에서 발급지 변경 시 지역 초기화, 예외, 별도 체크리스트, 문제 번호 경계, 한국어 복귀를 검사한다. 공식 외부 링크와 영문 PDF 판본은 개정 때 다시 확인한다.

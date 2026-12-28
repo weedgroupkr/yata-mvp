@@ -15,6 +15,45 @@ function load(file) {
 
 const { categories, steps, totalFee, mobileTotal, writtenExam, sources, won } = load('lib/license.ts')
 const { questions, topics, trafficLaw, updateMistakes, readPractice } = load('lib/license-study.ts')
+const { links, englishBank, englishPage } = load('lib/english-license.ts')
+const { issuers, regions, writtenRule } = load('lib/license-exchange.ts')
+
+test('English question numbers match the dated 372-page PDF without accepting invalid input', () => {
+  assert.match(links.english, /bbscttSn=1958&/)
+  assert.match(links.pdf, /atchFileId=FID00143758&fileSn=0$/)
+  assert.equal(englishBank.count, 1136)
+  assert.equal(englishBank.pages, 372)
+  const pages = Array.from({ length: 1136 }, (_,i) => englishPage(String(i+1)))
+  assert.equal(pages[0], 1)
+  assert.ok(pages.every((n,i) => i === 0 || n === pages[i-1] || n === pages[i-1] + 1))
+  for (const [n,page] of [[681,195],[781,246],[866,288],[931,313],[966,326],[1001,335],[1136,372]]) {
+    assert.equal(pages[n-1], page)
+  }
+  for (const value of ['', '0', '0.5', '-1', '1e3', 'NaN', '1137', '10000']) assert.equal(englishPage(value), null)
+})
+
+test('exchange lookup applies regional limits and never promises a waiver for exceptions', () => {
+  assert.equal(new Set(issuers).size, issuers.length)
+  assert.equal(issuers.filter(n => writtenRule(n, '') === 'waiver').length, 127)
+  for (const country of ['United States','India','Canada','Iraq','Mexico']) {
+    assert.equal(writtenRule(country, ''), 'pending')
+    assert.equal(writtenRule(country, 'other'), 'usual')
+  }
+  const us = regions('United States')
+  assert.equal(us.length,51)
+  assert.equal(new Set(us).size,51)
+  assert.equal(us.filter(n=>writtenRule('United States',n)==='waiver').length,25)
+  for (const state of ['Oregon','Idaho','Utah','Nevada','Indiana']) assert.equal(writtenRule('United States',state), 'usTest')
+  assert.equal(writtenRule('United States','California'), 'usual')
+  assert.equal(writtenRule('United States','Georgia'), 'waiver')
+  assert.equal(writtenRule('Canada','Ontario'), 'waiver')
+  assert.equal(writtenRule('India','Goa'), 'waiver')
+  assert.equal(writtenRule('Iraq','Erbil'), 'waiver')
+  assert.equal(writtenRule('Mexico','Nuevo León'), 'waiver')
+  assert.equal(writtenRule('New Zealand',''), 'newZealand')
+  assert.equal(writtenRule('unknown',''), 'pending')
+  assert.equal(writtenRule('other',''), 'usual')
+})
 
 test('first license guide covers the test center path and its itemized fees', () => {
   assert.deepEqual(Array.from(steps, s => s.id), ['safety', 'health', 'written', 'course', 'permit', 'road', 'issue'])

@@ -145,6 +145,7 @@ export function GuideMenu() {
         <Icon size={18} aria-hidden="true" />{label}
       </Link>
     ))}
+    <Link lang="en" className={s.english} href="/en/license" prefetch={false}>English</Link>
   </nav>
     {path !== '/license/bank' && <ExamReminder/>}
   </>

@@ -1,0 +1,170 @@
+.guide {
+  --dark: #142f38;
+  --pine: #105a52;
+  --text: #425761;
+  --border: #d4e1e1;
+  --rust: #af390d;
+  background: #fff;
+  color: var(--dark);
+  font: 16px/1.55 Arial, Helvetica, sans-serif;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  min-height: 100dvh;
+}
+body:has(.guide) { padding-bottom: 0; }
+body:has(.guide) :global(#main-content) { padding: 0; }
+.wrap { width: min(1100px, calc(100% - 48px)); margin: 0 auto; }
+.guide :is(h1,h2,p,ol) { margin: 0; }
+.guide svg { flex-shrink: 0; }
+.guide :is(a,button,select,input,summary):focus-visible { outline: 3px solid #ce4814; outline-offset: 4px; }
+.guide h1, .guide h2 { letter-spacing: -.04em; line-height: 1.12; }
+.guide h1 { font-size: clamp(34px,4.2vw,50px); }
+.guide h2 { font-size: 23px; }
+.guide p, .guide li { color: var(--text); line-height: 1.62; }
+.guide a, .guide button { -webkit-tap-highlight-color: transparent; }
+.guide :is(summary,button,select,input[type="checkbox"]) { cursor: pointer; }
+.header { border-bottom: 1px solid var(--border); }
+.header nav, .header a, .routes strong, .study, .study strong, .back, .next, .primary, .source, .row, .row button, .progress, .tasks label, .tasks label span, .office h2, .phrase h2 {
+  display: flex; align-items: center; gap: 8px;
+}
+.header nav { gap: 26px; min-height: 72px; }
+.header a { font-size: 15px; font-weight: 700; min-height: 44px; }
+.header .brand { margin-right: auto; font-size: 25px; letter-spacing: -.06em; }
+.switch { padding-inline: 14px; border-radius: 30px; border: 1px solid var(--border); }
+.header a:hover, .guide footer a:hover, .next:hover, .back:hover, .source:hover { text-decoration: underline; text-underline-offset: 4px; }
+.hero { background: #fff2e1; overflow: hidden; display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; border-radius: 26px; margin: 34px 0 24px; }
+.hero > div { padding: 46px 0 46px 44px; }
+.kicker { color: var(--rust); font-weight: 700; font-size: 15px; }
+.hero h1 { font-size: clamp(40px,5.35vw,64px); letter-spacing: -.055em; margin: 10px 0 14px; }
+.hero p { font-size: 19px; max-width: 480px; }
+.hero svg { width: 100%; align-self: end; }
+.routes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
+.routes a { border: 1px solid var(--border); border-radius: 21px; padding: 26px; display: flex; flex-direction: column; align-items: start; }
+.routes a:hover, .study:hover { border-color: var(--pine); box-shadow: 0 6px 20px rgb(18 81 70 / 9%); }
+.routes a > span { display: grid; place-items: center; background: #e4f5ee; color: var(--pine); width: 48px; height: 48px; border-radius: 15px; margin-bottom: 21px; }
+.routes a:nth-child(2) > span { background: #ffefe6; color: var(--rust); }
+.routes a:nth-child(3) > span { background: #e6f0fc; color: #235995; }
+.routes p { margin: 11px 0 22px; }
+.routes strong { margin-top: auto; color: var(--pine); }
+.study { gap: 19px; border: 1px solid transparent; border-radius: 21px; margin-top: 22px; padding: 28px; background: #e8f5ef; color: #103f3d; }
+.study p { margin-top: 5px; }
+.study strong { margin-left: auto; flex-shrink: 0; background: #154b47; color: white; padding: 12px 16px; border-radius: 13px; }
+.guide footer { margin-top: 52px; border-top: 1px solid var(--border); padding: 22px 0 calc(34px + env(safe-area-inset-bottom,0px)); font-size: 14px; }
+.guide footer p { margin: 6px 0; max-width: 810px; }
+.guide footer a { color: var(--pine); display: inline-block; padding-block: 8px; font-weight: 700; }
+.intro { margin: 12px 0 30px; max-width: 850px; }
+.back, .next, .primary, .source { width: fit-content; min-height: 44px; color: var(--pine); font-weight: 700; padding-block: 8px; line-height: 1.35; }
+.back { font-size: 15px; margin: 0 0 20px -4px; }
+.intro h1 { margin-block: 9px 14px; }
+.intro > p { font-size: 18px; }
+.columns { display: grid; grid-template-columns: minmax(0,2fr) minmax(290px,1fr); gap: 32px; }
+.columns > * { min-width: 0; }
+.columns > * > * + * { margin-top: 20px; }
+.columns :is(p,.next) { margin-top: 10px; }
+.columns :is(p + .next, .next + .next) { margin-top: 3px; }
+.summary, .office, .tasks, .selector, .notice, .phrase, .block { padding: 26px; border-radius: 20px; }
+.tasks, .office, .block { border: 1px solid var(--border); }
+.notice, .selector { background: #edf7f3; }
+.summary { background: #123f40; color: white; }
+.summary p, .summary .source { color: #e3f3f2; }
+.summary .source { text-decoration: underline; text-underline-offset: 4px; }
+.summary h2 { color: #a5e7d4; font-size: 16px; letter-spacing: 0; }
+.summary > strong { display: block; font-size: clamp(24px,2.1vw,30px); line-height: 1.24; margin-top: 10px; letter-spacing: -.04em; }
+.office h2, .phrase h2 { font-size: 20px; }
+.phrase { background: #fff3e5; }
+.phrase strong { display: block; margin-top: 10px; font-family: 'Malgun Gothic', sans-serif; }
+.primary { background: #b83e0d; color: white; border-radius: 12px; padding: 12px 17px; margin-top: 16px; }
+.primary:hover { background: #93320b; }
+.source { font-size: 14px; }
+.sources { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.sources + .block, .columns .sources { margin-top: 12px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,212px),1fr)); align-items: end; gap: 15px; margin-top: 18px; }
+.fields label { font-size: 14px; font-weight: 700; min-width: 0; }
+.fields select, .fields input { display: block; width: 100%; margin-top: 6px; background: white; border: 1px solid #829f99; border-radius: 10px; padding: 12px; color: var(--dark); font: 16px/1.45 Arial,sans-serif; min-height: 48px; }
+.fields .lookup { font-weight: 700; align-self: center; color: var(--pine); }
+.fields:has(input[aria-invalid=true]) .lookup { color: #a22b09; }
+.outcome { margin: 18px 0 12px; border-radius: 14px; background: white; padding: 18px; }
+.outcome strong { color: #0b594c; font-size: 18px; }
+.columns .small { font-size: 14px; }
+.columns details { margin-top: 14px; padding-top: 7px; border-top: 1px solid var(--border); }
+.columns summary { padding-block: 10px; font-weight: 700; color: var(--pine); }
+.row { justify-content: space-between; flex-wrap: wrap; }
+.row button { border: 1px solid var(--border); border-radius: 10px; background: white; font-size: 14px; font-weight: 700; color: var(--pine); min-height: 42px; padding: 6px 12px; }
+.progress { margin-top: 16px; gap: 14px; font-size: 14px; color: var(--pine); font-weight: 700; }
+.progress progress { width: 0; flex: 1; height: 10px; accent-color: var(--pine); }
+.tasks ol { list-style: none; padding: 0; }
+.tasks li { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 8px; }
+.tasks label { align-items: flex-start; gap: 12px; padding-block: 9px; cursor: pointer; color: var(--dark); }
+.tasks input { width: 20px; height: 20px; accent-color: var(--pine); flex: none; margin: 3px 0 0; }
+.tasks label span { flex: 1; justify-content: space-between; flex-wrap: wrap; gap: 3px 10px; }
+.tasks b { font-size: 15px; color: var(--pine); }
+.tasks li p { margin: 0 0 0 32px; }
+.tasks li:has(:checked) strong { color: var(--pine); }
+.guide .steps { padding-left: 22px; }
+.steps li { padding-left: 3px; margin-top: 14px; }
+@media (max-width:920px) {
+  .columns { gap: 16px; }
+  .routes { gap: 12px; }
+  .routes a, .summary, .office, .tasks, .selector, .notice, .phrase, .block { padding: 20px; }
+  .hero > div { padding: 30px 0 30px 26px; }
+  .hero p { font-size: 17px; }
+  .guide h2 { font-size: 20px; }
+}
+@media (max-width:760px) {
+  .wrap { width: min(610px,calc(100% - 32px)); }
+  .header nav { gap: 16px; min-height: 63px; }
+  .header a { font-size: 14px; gap: 5px; }
+  .header .brand { font-size: 21px; }
+  .brand img { width: 28px; height: 28px; }
+  .switch { padding-inline: 9px; }
+  .hero { display: block; margin: 20px 0 15px; border-radius: 18px; }
+  .hero > div { padding: 21px 20px 0; }
+  .hero h1 { font-size: clamp(32px,8.4vw,43px); margin: 7px 0 8px; }
+  .hero p { font-size: 16px; }
+  .kicker { font-size: 13px; }
+  .hero svg { width: 68%; max-width: 260px; margin: 2px 0 0 auto; display: block; }
+  .routes, .columns { grid-template-columns: minmax(0,1fr); }
+  .routes a, .study { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; padding: 16px; border-radius: 16px; }
+  .routes a > span { width: 36px; height: 36px; margin: 0; border-radius: 11px; }
+  .routes svg { width: 20px; }
+  .routes p, .routes strong, .study strong { grid-column: 2; margin: 0; font-size: 15px; }
+  .study { margin-top: 12px; gap: 14px; align-items: start; }
+  .study p, .tasks p { font-size: 15px; }
+  .study strong { width: fit-content; }
+  .intro { margin: 2px 0 20px; }
+  .intro p { font-size: 16px; }
+  .back { margin-bottom: 8px; }
+  .columns > * > * + * { margin-top: 14px; }
+  .guide footer { margin-top: 28px; }
+  .fields .lookup { margin-top: 0; }
+}
+@media (max-width:370px) {
+  .header nav { gap: 10px; }
+  .header a:not(.brand) svg { display: none; }
+  .summary, .office, .tasks, .selector, .notice, .phrase, .block { padding: 16px; }
+  .tasks li p { margin: 0; }
+}
+@media print {
+  .guide { font-size: 10.5pt; }
+  .wrap, .columns { display: block; width: 100%; }
+  body:has(.guide) > :global(.skipLink), .header, .guide .back, .guide .primary, .guide .next,
+  .guide .sources, .guide .source, .row button, .progress, .tasks .small, .hero svg, .guide footer a { display: none; }
+  .guide h1 { font-size: 24pt; margin: 4px 0 8px; }
+  .guide h2, .summary > strong { font-size: 15pt; }
+  .guide .intro { margin: 0 0 8px; }
+  .guide p, .guide li { line-height: 1.4; }
+  .guide .intro p { font-size: 11pt; }
+  .guide footer { break-inside: avoid; padding: 12px 0; margin-top: 15px; }
+  .columns details::details-content { content-visibility: visible; }
+  .columns summary { list-style: none; padding: 2px 0; break-after: avoid; }
+  .columns > * > * + *, .columns details, .tasks li { margin-top: 7px; }
+  .tasks label { padding-block: 4px; }
+  .tasks li { padding-top: 4px; }
+  .columns .outcome { padding: 4px 0; }
+  .columns .fields { margin-top: 8px; }
+  .tasks li, .office, .summary, .phrase, .notice, .outcome, .guide h2 { break-inside: avoid; }
+  .summary, .summary h2, .summary p, .columns * { color: #111; }
+  .summary, .office, .tasks, .selector, .notice, .phrase, .block { padding: 10px 0; border: none; background: none; }
+  .tasks input { appearance: none; border: 1.5pt solid #333; width: 14pt; height: 14pt; }
+  .tasks input:checked::after { content: '✓'; display: block; line-height: 11pt; text-align: center; }
+}
