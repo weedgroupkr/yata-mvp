@@ -35,7 +35,9 @@ export function useBrowse() {
   return [browse, change] as const
 }
 
-function ExamGuide({ photos }: { photos: PhotoCount }) {
+type Mix = { photos: PhotoCount; setPhotos: (n: PhotoCount) => void }
+
+function ExamGuide({ photos, setPhotos }: Mix) {
   return <details className={s.info}>
     <summary>모의고사 구성과 채점 방법</summary>
     <div className={s.guide}>
@@ -49,6 +51,13 @@ function ExamGuide({ photos }: { photos: PhotoCount }) {
           <Reference href={sources.subjects}>법제처 과목별 비율</Reference>
         </div>
         <h3>야타 연습 기준</h3>
+        <fieldset className={s.mix}>
+          <legend>사진·일러스트 구성 변경 · 각 3점</legend>
+          <div>{photoCounts.map(n => <label key={n}>
+            <input type="radio" name="exam-photos" checked={photos === n} onChange={() => setPhotos(n)}/>
+            <span>사진 {n} · 일러스트 {visualCount - n}</span>
+          </label>)}</div>
+        </fieldset>
         <p>공단은 통합 문제은행에서 {writtenExam.count}문항을 임의로 출제한다고 안내합니다. 공개 안내에서는 면허별 제외 번호나 유형별 고정 문항 수와 배점을 확인할 수 없습니다.</p>
         <p>야타는 대형·특수 관련 문제도 포함한 {bankSize.toLocaleString('ko-KR')}문항을 분류해 도로교통 법령 등 {writtenExam.count - careWeights.length}문항과 차량 관리·점검 {careWeights.length}문항을 뽑습니다. 실제 시험과 출제 범위 및 배점이 다를 수 있습니다.</p>
         <Reference href={sources.korean}>공단 문제은행 공지</Reference>
@@ -78,9 +87,7 @@ export function Library({ items, progress, start, clear, browse, setBrowse, phot
   clear: () => void
   browse: Browse
   setBrowse: (next: Browse) => void
-  photos: PhotoCount
-  setPhotos: (photos: PhotoCount) => void
-}) {
+} & Mix) {
   const { category } = useLearning()
   const { filter, type, text, page } = browse
   const [clearing, setClearing] = useState(false)
@@ -150,17 +157,11 @@ export function Library({ items, progress, start, clear, browse, setBrowse, phot
         </div>
       </section>
       <section className={s.mock}>
-        <h2><Clock3 size={22} aria-hidden="true"/>{writtenExam.minutes}분 모의고사</h2>
-        <p>객관식 {writtenExam.count}문항 · {writtenExam.maxScore}점 만점<br/>
+        <h2><Clock3 size={22} aria-hidden="true"/>실전 모의고사</h2>
+        <p>객관식 {writtenExam.count}문항 · {writtenExam.minutes}분 · {writtenExam.maxScore}점 만점<br/>
           <strong>{categories[category].title} 합격 기준은 {categories[category].passing}점 이상</strong>입니다.</p>
-        <fieldset className={s.mix}>
-          <legend>사진·일러스트 연습 구성 · 각 3점</legend>
-          <div>{photoCounts.map(n => <label key={n}>
-            <input type="radio" name="exam-photos" checked={photos === n} onChange={() => setPhotos(n)}/>
-            <span>사진 {n} · 일러스트 {visualCount - n}</span>
-          </label>)}</div>
-        </fieldset>
-        <p className={s.timing}>화면을 닫아도 시간이 흐릅니다. 종료 후 다시 열면 저장된 답으로 자동 채점합니다.</p>
+        <p className={s.timing}>사진 {photos} · 일러스트 {visualCount - photos} · 야타 연습 배점<br/>
+          시작하면 시간이 계속 흐릅니다. 종료 즉시 점수와 합격 여부를 확인할 수 있습니다.</p>
         {scores.length > 0 && <div className={s.history}>
           <span>최근 점수</span>{[...scores].reverse().map((r,i) =>
             <span key={i}>{r.target === categories.first.passing ? '1종' : '2종'} {r.score}점</span>)}
@@ -170,7 +171,7 @@ export function Library({ items, progress, start, clear, browse, setBrowse, phot
         </button>
       </section>
     </div>
-    <ExamGuide photos={photos}/>
+    <ExamGuide photos={photos} setPhotos={setPhotos}/>
     {wrong.length > 0 && <section className={s.suggestion}>
       <div>
         <h2>{priority.type}부터 복습해 보세요</h2>

@@ -23,7 +23,7 @@ export function Picture({ image, alt, remaining, inline }: { image: Figure; alt:
   if (broken) return <div role="alert">
     <p>그림을 불러오지 못했어요. 연결 상태를 확인해 주세요.</p>
     <button type="button" className={s.batch} onClick={() => setBroken(false)}>그림 다시 불러오기</button>
-    {' · '}<Reference href={sources.koreanPdf}>원본 PDF 확인</Reference>
+    {!remaining && <>{' · '}<Reference href={sources.koreanPdf}>원본 PDF 확인</Reference></>}
   </div>
   return <>
     <button type="button" className={inline ? s.inlineFigure : s.figure} aria-label={alt + ' 크게 보기'} aria-haspopup="dialog" onClick={() => setZoom(1)}>
