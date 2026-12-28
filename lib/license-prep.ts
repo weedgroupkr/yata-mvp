@@ -1,3 +1,35 @@
+// KoROAD official channel, A through D in order, keyed by test center office.
+// Keep only verified IDs. The video board can contain old uploads and malformed query strings.
+const routeIds: Record<number, [string, string, string, string]> = {
+  75: ['VKMmgEs_1u0', 'ryQm0EO3yos', 'XrkQcnkqOO0', 'mbZadT27hu8'], // 강남
+  74: ['Sh2U14jRV3o', 'nJsrQJSpwfA', 'z5rWad5g0u0', '4Sd7eO41DlI'], // 도봉
+  76: ['_2i6Yoo6oAw', 'p-hKO2k0YcE', 'g6Jq7bh_QgA', 'UF3gO9uAM1k'], // 강서
+  73: ['NRIah4wZNyE', 'RIBPNRfDo50', 'paX4o9es5QA', '9CuJpnyleVE'], // 서부
+  78: ['bGMZORw4WJo', '_EIxPVW2bkU', 'RPJTbbJmghI', 'wOMeCqPqCO4'], // 부산북부
+  77: ['wzfFADdICdA', 'VZxi6KFtW1Y', 'HyIbGT2jFnE', '9Lom3PoiuKw'], // 부산남부
+  79: ['6PgUPAaUrJw', 'i8hN9AV_T0I', 'vpvntoavZi0', 'tganJ_lmhek'], // 대구
+  80: ['PzaYpgpgoJk', 'scMyRzROT7w', 'fEkeyes0jSc', 'DH5i4LuUv6g'], // 인천
+  91: ['VN4cphQMklI', 'Qv6E3SygE8o', 'bQGHm9NVghQ', 'Vt1gzCh_1ds'], // 대전
+  98: ['kTIBhaDgWC4', 'ezLn1As2YEA', 'FrHdqN1-xWM', 'F_mmobnG59k'], // 울산
+  81: ['nAwEpUVyR6Y', '2aBI2UogmdU', '9H2pDhyxoAM', 'tywOEWQdCAU'], // 용인
+  82: ['xTbQEfqOhpU', '8VK7ZmnWmwo', 'O992KJsML48', 'pmmwp0qbNqI'], // 안산
+  83: ['RTBOrIsiziI', 'Y2qZTTs14QM', 'JIsGQ2i4dBk', 'tvNxkOqvff0'], // 의정부
+  84: ['WgjZXa8jv2Y', 'ok0xp5i355I', 'iFj6aNKF2a4', 'XZGi_FKnr9E'], // 춘천
+  85: ['pyUE4yxt5N4', 'bsMmZ4coETQ', 'ji5ArCd84Dc', 'uClIJnPtReY'], // 강릉
+  86: ['pKG-k6zZn-o', '0sOmdAo49WQ', 'OwmfRM3iajQ', 'QE9yIMtW2pM'], // 원주
+  87: ['NieVBE1o4S4', '5I84IbVtBP0', 'nQ-GzfRvxlA', 'EuxPQAekBCQ'], // 태백
+  88: ['6xycIsVYf3k', '4YdGCk9l8pc', 'oklo052E5n4', 'oorr6LuYT8Y'], // 청주
+  89: ['DotMhPqxKXs', 'ofb5czpi9Qk', 'N017HQTIYPg', '_XPtyOcJOhc'], // 충주
+  90: ['bGtCJrLhDNc', '7HBdRZ9dpzM', 'yiVRu45sKaE', 'oAix-cWz5PY'], // 예산
+  92: ['R5s3rbTSfkE', 'oHg72nRURq0', 'ojJl36VIOps', 'WFjVvYp0lJE'], // 전북
+  93: ['ifx68tCaI5g', '4x2dkyT248w', '_DNBiCeGv00', 'FmPXDzLqXDo'], // 전남
+  94: ['ItsGzLiB4-Q', '7cZ2QXWAoZU', 'OtAjDdkiSro', 'y736w7BLDsI'], // 광양
+  95: ['-tUX1b9rcJA', 'IwMFBd-EajI', 'AR7CGEV_wRI', 'ncehEjpcYHc'], // 문경
+  96: ['NsvS73qNUtc', 'o728Kk8Lt1c', 'G08EsBd4Zm0', 'KgBcUokYrac'], // 포항
+  97: ['4sGDMMHyVQw', 'QCiWZjUnZDY', 'oFPcXliFBv0', 'KcuY2JY94QU'], // 마산
+  99: ['vxAm4vMQ3Nw', 'af0nXWkrpQk', 'dSDT4qSs87U', 'xymnOe_MNL4'], // 제주
+}
+
 // KoROAD’s office directory, test center notices (board 9) and route videos (board 27).
 // Board IDs are not in the same order as the directory. Keep the address in Korean for local map searches.
 export const testCenters = [
@@ -31,6 +63,10 @@ export const testCenters = [
 ].map(center => ({
   ...center,
   id: center.en.toLowerCase().replace(' ', '-'),
+  routes: routeIds[center.office].map((key, i) => ({
+    letter: 'ABCD'[i],
+    url: 'https://www.youtube.com/watch?v=' + key,
+  })),
   offsiteExam: ['강릉', '태백', '문경', '광양', '충주', '춘천'].includes(center.ko),
   notices: 'https://www.koroad.or.kr/main/board/9/board_list.do?bcstIdx1=' + center.region + '&bcstIdx2=' + center.office,
   videos: 'https://www.koroad.or.kr/main/board/27/board_list.do?sc=BD.BD_TITLE&sv=' + encodeURIComponent(center.ko.replace('부산', '')),

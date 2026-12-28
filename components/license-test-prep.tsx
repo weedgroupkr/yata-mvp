@@ -51,9 +51,14 @@ function Center({ lang, stage, center }: ReturnType<typeof readPrepLocation> & {
           <Source title={center[lang] + (ko ? ' 시험장 공지' : ' notices (Korean)')} href={center.notices}/>
           <Source title={center[lang] + (ko ? ' 도로주행 코스 영상' : ' route videos (Korean)')} href={center.videos}/>
         </div>
+        <h3 className={s.routeTitle}>{ko ? '공단 코스별 영상 · YouTube' : 'KoROAD videos · YouTube (Korean)'}</h3>
+        <div className={s.routes}>
+          {center.routes.map(({ letter, url }) => <Source key={letter} href={url}
+            title={ko ? letter + '코스' : 'Route ' + letter}/>)}
+        </div>
         <p className={s.small}>{ko
-          ? '영상은 촬영 당시의 경로입니다. 같은 이름의 영상이나 예비 코스가 있다면 최근 시험장 공지와 대조하세요.'
-          : 'Videos can predate route changes. Check recent notices for duplicate names and reserve routes.'}</p>
+          ? '영상은 촬영 당시의 경로입니다. 변경 사항과 예비 코스는 시험장 공지에서 확인하세요. 실제 운전 중에는 현장 표지와 신호를 따르세요.'
+          : 'Routes may have changed since filming. Check recent notices for updates and reserve routes. Follow current signs and signals when driving.'}</p>
       </> : <p>{ko ? '시험장을 고르면 주소, 신체검사 안내, 해당 시험장의 공지와 코스 영상이 나옵니다.'
         : 'Select a center for its Korean address, clinic information, local notices and route videos.'}</p>}
     </div>

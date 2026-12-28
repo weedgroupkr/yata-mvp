@@ -56,6 +56,9 @@
 .select svg { position: absolute; right: 12px; top: calc(50% - 9px); pointer-events: none; }
 .centerName { font-size: 18px; display: block; }
 .centerName + p { margin-top: 2px; color: #214543; }
+.prep h3.routeTitle { margin: 12px 0 8px; font-size: 15px; }
+.routes { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.routes a { background: white; border: 1px solid #a1c4b9; border-radius: 10px; gap: 5px; justify-content: center; }
 .prep .alert { background: white; color: #8f300b; padding: 12px 14px; border-radius: 12px; font-weight: 700; }
 .retake label, .retake strong { display: block; margin: 14px 0 5px; font-size: 15px; color: var(--pine); font-weight: 700; }
 .retake input { display: block; box-sizing: border-box; max-width: 100%; }
@@ -89,6 +92,7 @@
   .tools button { padding: 8px 10px; }
   .columns { grid-template-columns: minmax(0,1fr); }
   .columns[data-intro=true] .side { grid-row: 1; }
+  .routes { grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); }
   .panel li { display: block; }
   .panel li b { float: left; width: 24px; height: 24px; margin-right: 8px; }
   .panel li p { clear: both; margin-top: 9px; }

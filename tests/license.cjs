@@ -11,6 +11,9 @@ test('both driving test workbooks include eight pages and the matching online gu
     assert.equal(pdf.match(/\/Type\s*\/Page\b/g)?.length, 8)
     const guide = 'https://yata-mvp-gules.vercel.app' + (lang === 'en' ? '/en' : '') + '/license/test-prep#'
     for (const stage of ['visit', 'written', 'course', 'permit', 'road']) assert.ok(pdf.includes(guide + stage))
+    for (const center of testCenters) {
+      for (const route of center.routes) assert.ok(pdf.includes(route.url), center.ko + route.letter)
+    }
   }
 })
 
@@ -33,6 +36,7 @@ const { examples } = load('lib/license-scenarios.ts')
 
 test('test center notices and route videos are scoped to the selected office', () => {
   assert.equal(testCenters.length, 27)
+  assert.equal(new Set(testCenters.flatMap(c => c.routes.map(route => route.url))).size, 108)
   for (const field of ['id', 'office', 'notices', 'videos']) {
     assert.equal(new Set(testCenters.map(c => c[field])).size, 27)
   }
@@ -43,6 +47,8 @@ test('test center notices and route videos are scoped to the selected office', (
     assert.equal(stage, 'road')
     assert.equal(found, center)
     assert.ok(center.address && center.ko && center.en)
+    assert.equal(center.routes.map(route => route.letter).join(''), 'ABCD')
+    for (const route of center.routes) assert.match(route.url, /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/)
     const query = new URL(center.notices).searchParams
     assert.equal(query.get('bcstIdx2'), String(center.office))
     assert.equal(query.get('bcstIdx1'), String(center.region))
