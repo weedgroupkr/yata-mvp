@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { ArrowRight, Bookmark, BookOpen, Clock3, LibraryBig, Search } from 'lucide-react'
 import { bankEffective, categories } from '@/lib/license'
-import { blueprint, kind, makeExam, sample, search, types, type Item, type Progress } from '@/lib/license-bank'
+import { bankStorage, blueprint, kind, makeExam, promptText, sample, search, types, type Item, type Progress } from '@/lib/license-bank'
 import { ClassPicker, useLearning } from '../progress'
 import g from '../license.module.css'
 import s from './bank.module.css'
@@ -11,6 +11,27 @@ import s from './bank.module.css'
 const lists = ['전체', '미학습', '오답', '저장'] as const
 export type Browse = { filter: typeof lists[number]; type: string; text: string; page: number }
 export const initialBrowse: Browse = { filter: '전체', type: '모든 유형', text: '', page: 0 }
+const browseKey = bankStorage + ':browse'
+
+// A different tab may be searching for a different question.
+export function useBrowse() {
+  const [browse, set] = useState<Browse>(() => {
+    try {
+      const data: Browse = JSON.parse(sessionStorage.getItem(browseKey) || 'null')
+      if (lists.includes(data?.filter) && ['모든 유형', ...types].includes(data.type) &&
+        typeof data.text === 'string' && Number.isSafeInteger(data.page) && data.page >= 0) return data
+    } catch { /* Browsing still works without session storage. */ }
+    return initialBrowse
+  })
+  function change(next: Browse) {
+    set(next)
+    try {
+      if (next === initialBrowse) sessionStorage.removeItem(browseKey)
+      else sessionStorage.setItem(browseKey, JSON.stringify(next))
+    } catch { /* Keep this view in memory. */ }
+  }
+  return [browse, change] as const
+}
 
 export function Library({ items, progress, start, clear, browse, setBrowse }: {
   items: Item[]
@@ -167,7 +188,7 @@ export function Library({ items, progress, start, clear, browse, setBrowse }: {
             <button id={'bank-item-' + q.id} type="button" onClick={() => start([q.id], false, 'bank-item-' + q.id)}>
               <b>{q.id}번</b>
               <span><small>{kind(q.id)} · {q.answers.length}개 선택 {saved.includes(q.id) && <Bookmark size={13} aria-label="저장됨"/>}</small>
-                <span>{q.prompt}</span></span>
+                <span>{promptText(q)}</span></span>
               <em data-state={String(last[q.id])}>{last[q.id] === undefined ? '풀기' : last[q.id] ? '정답' : '오답'}</em>
             </button>
           </li>)}

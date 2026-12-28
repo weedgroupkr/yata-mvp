@@ -62,6 +62,7 @@ test('all 35 mobile videos map to distinct verified attachments and local MP4 UR
   assert.deepEqual(Object.keys(sources),clips.map(q=>String(q.id)))
   assert.equal(new Set(Object.values(sources).map(s=>s.sha256)).size,35)
   for (const { id } of clips) {
+    assert.doesNotMatch(bank.promptText(items[id-1]),/홈페이지 참조/)
     const source = sources[id]
     assert.match(source.sha256,/^[a-f0-9]{64}$/)
     assert.ok(source.bytes > 0 && source.frames > 0 && source.seconds > 0)
@@ -73,6 +74,8 @@ test('all 35 mobile videos map to distinct verified attachments and local MP4 UR
     assert.equal(data.toString('ascii',4,8),'ftyp')
     assert.ok(data.subarray(0,1024).includes(Buffer.from('moov')), 'fast start for ' + id)
   }
+  assert.match(bank.promptText(items[999]),/실외이동로봇 포함/)
+  assert.equal(bank.promptText(items[682]),items[682].prompt)
 })
 
 test('bank uses exact number lookup, ignores whitespace, and respects multiple sign answers', () => {
@@ -126,6 +129,25 @@ test('video replacement keeps exam time, weight and prior answers, only before a
   }
   assert.ok(bank.readProgress(JSON.stringify({ round:next }),items).round)
   assert.equal(bank.readProgress(JSON.stringify({ round:{ ...r, checked:[966] } }),items).round,null)
+})
+
+test('type scores add up to the exam result and only missed or unfinished IDs are retried', () => {
+  const ids = bank.makeExam(items)
+  const selections = Object.fromEntries(ids.map(id=>[id,items[id-1].answers]))
+  delete selections[ids[0]]
+  selections[ids[17]] = selections[ids[17]].slice(0,1)
+  selections[ids[39]] = [selections[ids[39]][0] % 4 + 1]
+  const round = { ids, selections, checked:[], index:39, target:70, done:true, deadline:50000 }
+  const result = bank.summary(items,round)
+  const groups = bank.resultsByType(result.questions,round)
+  assert.equal(result.score,90)
+  assert.equal(groups.reduce((n,row)=>n+row.score,0),result.score)
+  assert.equal(groups.reduce((n,row)=>n+row.total,0),100)
+  assert.equal(groups.reduce((n,row)=>n+row.right,0),37)
+  assert.deepEqual(Array.from(groups,row=>row.count),[21,6,7,5,1])
+  assert.deepEqual([...groups[0].retry],[ids[0],ids[17]])
+  assert.deepEqual([...groups[4].retry],[ids[39]])
+  assert.ok(groups.slice(1,4).every(row=>!row.retry.length))
 })
 
 test('an empty timed-out round scores zero once without writing false mistakes', () => {

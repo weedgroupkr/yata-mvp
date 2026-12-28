@@ -13,13 +13,14 @@ function load(file) {
   return exports
 }
 
-const { categories, steps, totalFee, writtenExam, sources, won } = load('lib/license.ts')
-const { questions, topics, trafficLaw, updateMistakes } = load('lib/license-study.ts')
+const { categories, steps, totalFee, mobileTotal, writtenExam, sources, won } = load('lib/license.ts')
+const { questions, topics, trafficLaw, updateMistakes, readPractice } = load('lib/license-study.ts')
 
 test('first license guide covers the test center path and its itemized fees', () => {
   assert.deepEqual(Array.from(steps, s => s.id), ['safety', 'health', 'written', 'course', 'permit', 'road', 'issue'])
   assert.deepEqual(Array.from(steps, s => s.fee), [0, 7000, 10000, 25000, 4000, 30000, 10000])
   assert.equal(won(totalFee), '86,000원')
+  assert.equal(won(mobileTotal), '91,000원')
   assert.equal(won(steps[0].fee), '무료')
   assert.equal(categories.first.passing, 70)
   assert.equal(categories.second.passing, 60)
@@ -51,4 +52,17 @@ test('repeated wrong answers do not duplicate entries and corrections clear only
   assert.deepEqual([...updateMistakes(saved, 'cross', false)], ['school', 'cross'])
   assert.deepEqual([...updateMistakes(saved, 'school', true)], ['cross'])
   assert.deepEqual([...saved], ['school', 'cross'])
+})
+
+test('resuming practice preserves review order and answer locks, rejecting stale questions and invalid choices', () => {
+  const r = { ids:['school','cross'], picks:[1], index:1, review:true }
+  const restore = patch => readPractice(JSON.stringify({ ...r,...patch }))
+  assert.deepEqual([...restore({}).ids],r.ids)
+  assert.deepEqual([...restore({picks:[1,0]}).picks],[1,0])
+  for (const patch of [{ids:[]},{ids:['cross','cross']},{ids:['removed','cross']},{index:2},
+    {index:-1},{picks:[]},{picks:[0,1,2]},{picks:[3]},{picks:[-1]},{picks:['1']},{review:'false'}]) {
+    assert.equal(restore(patch),null)
+  }
+  assert.equal(readPractice('{bad'),null)
+  assert.equal(readPractice(null),null)
 })

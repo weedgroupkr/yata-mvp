@@ -24,6 +24,11 @@
 .menu a, .primary, .secondary, .inline, .reference, .eyebrow, .actions { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .menu a { padding: 20px 2px 17px; border-bottom: 3px solid transparent; color: var(--muted); }
 .menu a[aria-current], .menu a:hover { color: var(--orange); border-color: currentColor; }
+.resume { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; padding: 14px; color: #104e45; background: #e9f7f0; border-radius: 14px; font-size: 15px; }
+.resume span { flex: 1; }
+.resume small { display: block; margin-top: 2px; }
+.resume b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.resume:hover { background: #d9f2e7; }
 .eyebrow { color: var(--orange); font-size: 14px; }
 .primary, .secondary {
   min-height: 46px; padding: 12px 19px; justify-content: center; border: 1px solid transparent;
@@ -33,7 +38,7 @@
 .primary:hover { background: #992d06; }
 .secondary { background: white; color: var(--ink); border-color: #c5d3d1; }
 .secondary:not(:disabled):hover { background: #f1f7f6; border-color: #92b6af; }
-.inline, .reference { min-height: 40px; padding-block: 4px; font-size: 14px; color: var(--green); gap: 3px; }
+.inline, .reference { min-height: 44px; padding-block: 4px; font-size: 14px; color: var(--green); gap: 3px; }
 .inline { color: var(--orange); }
 .reference:hover, .inline:hover, .exit:hover { text-decoration: underline; text-underline-offset: 4px; }
 .hero { padding: 38px 44px; overflow: hidden; position: relative; border-radius: 26px; background: #fff3e6; }
@@ -64,6 +69,9 @@
 .main progress::-webkit-progress-value { background: var(--green); border-radius: 8px; }
 .main progress::-moz-progress-bar { background: var(--green); }
 .main .next { font-size: 14px; font-weight: 600; color: var(--green); }
+.checklist button.next { display: flex; align-items: center; gap: 5px; min-height: 44px; border: 0; background: none; text-align: left; padding: 0; }
+.checklist button.next:hover { text-decoration: underline; }
+.checklist details, .examPrep { scroll-margin-top: 90px; }
 .checklist ol { padding: 0; margin: 16px 0; list-style: none; border-top: 1px solid var(--border); }
 .checklist li { display: flex; gap: 12px; border-bottom: 1px solid var(--border); align-items: flex-start; }
 .tick { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin-top: 16px; flex: none; cursor: pointer; }
@@ -99,6 +107,13 @@
 .exam dl { text-align: center; }
 .exam dl > div + div { border-left: 1px solid #c8dcd4; }
 .exam dd { font-size: 23px; color: #154b47; }
+.examPrep { margin-top: 10px; padding: 0 4px; }
+.examPrep summary { color: var(--green); display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; font-weight: 700; }
+.examPrep summary::before { content: '+'; font-size: 20px; }
+.examPrep[open] summary::before { content: '−'; }
+.examPrep .reference { margin-right: 16px; }
+.examPrep p { margin: 6px 0; font-size: 15px; }
+.examPrep + .callout { margin-top: 12px; }
 .resources, .notes { margin-top: 40px; }
 .materials { display: grid; grid-template-columns: 1.18fr 1fr 1fr; gap: 14px; margin: 18px 0 14px; }
 .materials a { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 13px; padding: 22px 18px; border: 1px solid var(--border); border-radius: 16px; }
@@ -121,7 +136,11 @@
 .printOnly { display: none; }
 .practice { max-width: 740px; margin: 0 auto; }
 .quiz { padding: clamp(20px, 3vw, 36px); box-shadow: 0 5px 24px #193f4109; border-top: 5px solid #154b47; }
-.quiz h2 { font-size: clamp(19px,2vw,23px); line-height: 1.53; scroll-margin-top: 8px; }
+.quiz h2 { font-size: clamp(19px,2vw,23px); line-height: 1.53; scroll-margin-top: 154px; }
+.quiz .explain { scroll-margin-top: 114px; }
+.quiz button { scroll-margin-block: 98px 85px; }
+.continueQuiz { margin: 16px 0; }
+.continueQuiz p { font-size: 14px; margin-top: 8px; }
 .quiz h2:focus, .explain:focus { outline: none; }
 .quiz h2 + p { margin-top: 7px; font-size: 15px; }
 .quiz progress { margin: 10px 0 24px; }
@@ -203,6 +222,8 @@
   .hero .primary { margin-top: 26px; }
 }
 @media (max-width: 359px) {
+  .resume { font-size: 14px; padding: 12px 10px; gap: 6px; }
+  .resume > svg:first-child { display: none; }
   .menu a { font-size: 13px; gap: 3px; }
   .hero { padding-inline: 16px; }
   .hero > svg { width: 39%; right: -12px; }
@@ -210,6 +231,7 @@
   .quiz { padding: 14px; }
 }
 @media print {
+  .examPrep, .resume { display: none !important; }
   .main { width: 100%; padding: 0; }
   .main:has(.notes) :is(.menu,.resources,.picker,.secondary,.callout,.storage,.sources,.screenOnly),
   :global(body):has(.notes) :global(.header), :global(body):has(.notes) :global(.siteFooter),

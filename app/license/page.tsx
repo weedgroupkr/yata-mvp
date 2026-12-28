@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowRight, BookOpen, Flag } from 'lucide-react'
-import { sources, totalFee, won } from '@/lib/license'
+import { mobileIssueFee, mobileTotal, sources, totalFee, won } from '@/lib/license'
 import { Checklist, ClassSummary } from './checklist'
 import { Reference } from './reference'
 import { Road } from './road'
@@ -29,7 +29,8 @@ export default function LicensePage() {
         <section className={s.box}>
           <h2>시험장 직접 응시 비용</h2>
           <strong className={s.cost}>{won(totalFee)}</strong>
-          <p>시험장 내 신체검사와 일반 면허증 발급을 포함해 매 시험에 한 번에 합격한 경우입니다. 사진비, 학원비, 재응시 비용은 별도입니다.</p>
+          <p>시험장 안에서 신체검사를 받고 한 번에 합격해 일반 면허증을 받는 경우입니다.</p>
+          <p>모바일 IC 면허증을 선택하면 발급비 {won(mobileIssueFee)}을 포함해 <b>총 {won(mobileTotal)}</b>입니다. 사진비, 학원비와 재응시 비용은 별도예요.</p>
           <Reference href={sources.papers}>공단 수수료 확인</Reference>
         </section>
       </aside>

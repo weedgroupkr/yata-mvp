@@ -1,14 +1,16 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpen, LibraryBig, ListChecks, Route } from 'lucide-react'
+import { ArrowRight, BookOpen, Clock3, LibraryBig, ListChecks, Route } from 'lucide-react'
+import { bankStorage } from '@/lib/license-bank'
 import { categories, steps, type Category } from '@/lib/license'
 import s from './license.module.css'
 
 type Progress = { category: Category; done: string[]; missed: string[] }
-type Learning = Progress & { update: (patch: Partial<Progress>) => void }
+type Patch = Partial<Progress> | ((previous: Progress) => Partial<Progress>)
+type Learning = Progress & { update: (patch: Patch) => void }
 const key = 'yata:license:v1'
 const initial: Progress = { category: 'second', done: [], missed: [] }
 const Context = createContext<Learning | null>(null)
@@ -28,18 +30,43 @@ function readProgress(value: string | null): Progress {
 export function LearningProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState(initial)
   const [temporary, setTemporary] = useState(false)
+  const current = useRef(initial)
+  const unsaved = useRef(false)
   useEffect(() => {
-    try { setProgress(readProgress(localStorage.getItem(key))) }
-    catch { setTemporary(true) }
+    function sync() {
+      if (unsaved.current) return
+      try {
+        current.current = readProgress(localStorage.getItem(key))
+        setProgress(current.current)
+        setTemporary(false)
+      } catch { setTemporary(true) }
+    }
+    function refresh(e: StorageEvent) {
+      if (e.key === key || e.key === null) sync()
+    }
+    sync()
+    window.addEventListener('storage', refresh)
+    window.addEventListener('pageshow', sync)
+    return () => {
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('pageshow', sync)
+    }
   }, [])
 
-  function update(patch: Partial<Progress>) {
-    const next = { ...progress, ...patch }
+  function update(patch: Patch) {
+    // A click in this tab can precede the storage event from a different tab.
+    let previous = current.current
+    if (!unsaved.current) {
+      try { previous = readProgress(localStorage.getItem(key)) } catch { /* Keep this tab's copy. */ }
+    }
+    const next = { ...previous, ...(typeof patch === 'function' ? patch(previous) : patch) }
+    current.current = next
     setProgress(next)
     try {
       localStorage.setItem(key, JSON.stringify(next))
+      unsaved.current = false
       setTemporary(false)
-    } catch { setTemporary(true) }
+    } catch { unsaved.current = true; setTemporary(true) }
   }
 
   return (
@@ -58,6 +85,51 @@ export function useLearning() {
   return value
 }
 
+// Show the running clock on other guide pages without fetching the question bank.
+function ExamReminder() {
+  const [exam, setExam] = useState<{ deadline: number; target: number; index: number } | null>(null)
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    function refresh() {
+      try {
+        const r = JSON.parse(localStorage.getItem(bankStorage) || 'null')?.round
+        setExam(r && !r.done && Number.isSafeInteger(r.deadline) && r.deadline > 0 &&
+          [60,70].includes(r.target) && r.ids?.length === 40 && Number.isInteger(r.index) &&
+          r.index >= 0 && r.index < 40 ? r : null)
+        setNow(Date.now())
+      } catch { setExam(null) }
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === bankStorage || event.key === null) refresh()
+    }
+    refresh()
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pageshow', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pageshow', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+  const remaining = exam ? Math.max(0, Math.ceil((exam.deadline - now) / 1000)) : 0
+  const running = remaining > 0
+  useEffect(() => {
+    if (!running) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [running])
+  if (!exam) return null
+  return <Link href="/license/bank" className={s.resume}>
+    <Clock3 size={20} aria-hidden="true"/>
+    <span><strong>{running ? '모의고사 이어 풀기' : '시간 종료 · 모의고사 결과 확인'}</strong>
+      <small>{exam.target === 70 ? '1종' : '2종'} 보통 · {exam.index + 1} / 40번</small>
+    </span>
+    {running && <b role="timer">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')} 남음</b>}
+    <ArrowRight size={18} aria-hidden="true"/>
+  </Link>
+}
+
 export function GuideMenu() {
   const path = usePathname()
   const pages = [
@@ -66,13 +138,15 @@ export function GuideMenu() {
     ['/license/bank', '문제은행', LibraryBig],
     ['/license/practice', '연습 문제', ListChecks],
   ] as const
-  return <nav className={s.menu} aria-label="운전면허 가이드">
+  return <><nav className={s.menu} aria-label="운전면허 가이드">
     {pages.map(([href, label, Icon]) => (
       <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
         <Icon size={18} aria-hidden="true" />{label}
       </Link>
     ))}
   </nav>
+    {path !== '/license/bank' && <ExamReminder/>}
+  </>
 }
 
 export function ClassPicker() {

@@ -26,6 +26,13 @@ export default function WrittenPage() {
       <p>핵심 규칙을 익히고, 실제 시험 유형은 공단 문제은행에서 확인하세요.</p>
     </header>
     <ExamSummary/>
+    <details className={s.examPrep}>
+      <summary>필기시험 당일 준비물과 접수 방법</summary>
+      <p>응시 전 교통안전교육과 신체검사를 마치고 신분증, 응시원서, 최근 6개월 안에 찍은 여권용 컬러사진 3매(3.5 × 4.5cm)를 준비하세요.</p>
+      <p>1·2종 보통 학과시험 응시료는 10,000원입니다. 시험장에서 당일 현장 접수하므로 방문 전 시험장별 접수 시간을 확인하세요.</p>
+      <Reference href={sources.written}>시험장별 학과시험 시간 확인</Reference>
+      <Reference href={sources.papers}>공단 준비물 확인</Reference>
+    </details>
     <div className={s.callout}>
       <div><h2>공단 문제은행 1,136문제</h2><p>유형별로 10문제씩 공부하거나 40분 모의고사로 점검하세요.</p></div>
       <Link href="/license/bank" className={s.primary}>문제은행 풀기 <ArrowRight size={17} aria-hidden="true"/></Link>

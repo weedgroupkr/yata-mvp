@@ -1,6 +1,6 @@
 // Korea, ordinary class 1 and 2, first-time test center applicants.
 // Recheck dates, fees and thresholds against the linked notices before each update.
-export const checkedOn = '2026. 12. 25.'
+export const checkedOn = '2026. 12. 28.'
 export const bankEffective = '2026. 11. 30.'
 const portal = 'https://www.safedriving.or.kr/'
 const guide = portal + 'dtGuide/selectDtGuide'
@@ -43,7 +43,7 @@ export const steps = [
   {
     id: 'health', title: '신체검사와 응시원서 준비', fee: 7000, hint: '시험장 내 검사 기준',
     detail: '신체검사실이 없는 시험장도 있습니다. 방문 전에 검사 가능 여부와 기존 건강검진 결과를 활용할 수 있는지 확인하세요. 병원 검사 비용은 다를 수 있습니다.',
-    bring: '신분증, 최근 6개월 이내 촬영한 3.5 × 4.5cm 상반신 컬러사진 3매',
+    bring: '신분증, 최근 6개월 이내 촬영한 3.5 × 4.5cm 여권용 컬러사진 3매',
     source: sources.papers, link: '검사 장소와 준비물',
   },
   {
@@ -79,4 +79,6 @@ export const steps = [
 ] as const
 
 export const totalFee = steps.reduce((sum, step) => sum + step.fee, 0)
+export const mobileIssueFee = 15000
+export const mobileTotal = totalFee - steps.find(step => step.id === 'issue')!.fee + mobileIssueFee
 export const won = (value: number) => value ? value.toLocaleString('ko-KR') + '원' : '무료'

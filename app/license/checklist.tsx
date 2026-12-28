@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRef } from 'react'
 import { ArrowRight, Check, ChevronDown } from 'lucide-react'
 import { categories, sources, steps, won, writtenExam } from '@/lib/license'
 import { ClassPicker, useLearning } from './progress'
@@ -27,13 +28,22 @@ export function ClassSummary() {
 export function Checklist() {
   const { category, done, update } = useLearning()
   const pending = steps.find(step => !done.includes(step.id))
+  const next = useRef<HTMLDetailsElement>(null)
+  function showNext() {
+    if (!next.current) return
+    next.current.open = true
+    next.current.querySelector('summary')?.focus({ preventScroll: true })
+    next.current.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }
   return <section className={s.checklist} aria-labelledby="steps-heading">
     <div className={s.row}>
       <h2 id="steps-heading">면허 취득 순서</h2>
       <span role="status">{done.length} / {steps.length} 완료</span>
     </div>
     <progress aria-label="면허 취득 준비" value={done.length} max={steps.length}/>
-    <p className={s.next}>{pending ? '다음 단계 · ' + pending.title : '일곱 단계를 모두 마쳤어요.'}</p>
+    {pending ? <button className={s.next} type="button" onClick={showNext}>
+      다음 단계 · {pending.title} <ArrowRight size={16} aria-hidden="true"/>
+    </button> : <p className={s.next}>일곱 단계를 모두 마쳤어요.</p>}
     <ol>
       {steps.map((step, index) => {
         const completed = done.includes(step.id)
@@ -42,10 +52,13 @@ export function Checklist() {
         return <li key={step.id} data-complete={completed}>
           <label className={s.tick}>
             <input type="checkbox" aria-label={step.title + ' 완료'} checked={completed}
-              onChange={() => update({ done: completed ? done.filter(id => id !== step.id) : [...done, step.id] })}/>
+              onChange={event => {
+                const checked = event.currentTarget.checked
+                update(({ done }) => ({ done: checked ? Array.from(new Set([...done,step.id])) : done.filter(id => id !== step.id) }))
+              }}/>
             <span aria-hidden="true">{completed ? <Check size={18}/> : index + 1}</span>
           </label>
-          <details open={index === 0}>
+          <details ref={pending === step ? next : null} open={index === 0}>
             <summary>
               <span><strong>{step.title}</strong><small>{hint}</small></span>
               <b>{won(step.fee)}</b><ChevronDown size={18} aria-hidden="true"/>
