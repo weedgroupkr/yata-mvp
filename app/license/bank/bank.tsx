@@ -3,24 +3,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Bookmark, Check, Clock3, Minus, X } from 'lucide-react'
 import { categories, sources, writtenExam } from '@/lib/license'
-import { bankPath, choose, emptyProgress, finish, isAnswered, kind, matches, replaceMovie, rule, summary, validateBank,
-  type Figure, type Item, type Progress, type Round } from '@/lib/license-bank'
+import { bankPath, choose, emptyProgress, finish, isAnswered, kind, matches, promptText, replaceMovie, resultsByType, rule, summary, validateBank,
+  type Item, type Progress, type Round } from '@/lib/license-bank'
 import { useLearning } from '../progress'
 import { Reference } from '../reference'
-import { Library, initialBrowse } from './library'
+import { Library, useBrowse } from './library'
+import { Picture } from './picture'
 import { ExamDialog, type ExamAction } from './exam-dialog'
 import { Movie } from './movie'
 import { useRecord } from './use-record'
 import g from '../license.module.css'
 import s from './bank.module.css'
-
-function Picture({ image, alt }: { image: Figure; alt: string }) {
-  const [broken, setBroken] = useState(false)
-  if (broken) return <p role="alert">그림을 불러오지 못했습니다. <Reference href={sources.koreanPdf}>원본 PDF 확인</Reference></p>
-  return <a className={s.figure} href={bankPath + image.file} target="_blank" rel="noreferrer" aria-label={alt + ' 크게 보기 (새 창)'}>
-    <img src={bankPath + image.file} width={image.width} height={image.height} alt={alt} onError={() => setBroken(true)}/>
-  </a>
-}
 
 function Explanation({ item, picked }: { item: Item; picked: number[] }) {
   const correct = matches(item, picked)
@@ -82,7 +75,7 @@ function Session({ items, progress, setProgress }: {
   progress: Progress
   setProgress: (update: (previous: Progress) => Progress) => void
 }) {
-  const [browse, setBrowse] = useState(initialBrowse)
+  const [browse, setBrowse] = useBrowse()
   const [review, setReview] = useState<number | null>(null)
   const [confirm, setConfirm] = useState<ExamAction | null>(null)
   const [now, setNow] = useState(Date.now)
@@ -147,7 +140,8 @@ function Session({ items, progress, setProgress }: {
   function close() {
     setConfirm(null)
     setReview(null)
-    if (!returnTo.current) returnTo.current = 'bank-home'
+    if (!returnTo.current) returnTo.current = round?.ids.length === 1 && !round.deadline
+      ? 'bank-item-' + round.ids[0] : 'bank-home'
     change(p => ({ ...p, round: null }))
   }
 
@@ -161,8 +155,6 @@ function Session({ items, progress, setProgress }: {
   function results(r: Round) {
     const { correct, score, wrong, incomplete, questions } = summary(items,r)
     const missed = wrong.map(q => q.id)
-    const counts = Array.from(new Set(wrong.map(q => kind(q.id))))
-      .map(type => type + ' ' + wrong.filter(q => kind(q.id) === type).length + '개')
     return <section className={s.result}>
       <span className={g.eyebrow}>{r.deadline ? '야타 모의고사 결과' : '학습 결과'}</span>
       <h1 ref={heading} tabIndex={-1}>{r.deadline ? score + '점 / 100점' : questions.length + '문제 중 ' + correct + '문제 정답'}</h1>
@@ -176,11 +168,29 @@ function Session({ items, progress, setProgress }: {
         </div>
         {!!incomplete.length && <p>미완료는 0점입니다. 해당 문제의 이전 학습 기록은 유지됩니다.</p>}
       </>}
-      <p>{wrong.length ? '복습할 문제 · ' + counts.join(', ') : '모두 맞혔어요. 다른 문제에도 도전해 보세요.'}</p>
+      {!wrong.length && <p>모두 맞혔어요. 다른 문제에도 도전해 보세요.</p>}
       <div className={s.buttons}>
         {!!wrong.length && <button className={g.primary} onClick={() => start(missed)}>{incomplete.length ? '복습' : '오답'} {wrong.length}개 다시 풀기</button>}
         <button className={g.secondary} onClick={close}>문제은행으로</button>
       </div>
+      {r.deadline && <>
+        <h2>유형별 결과</h2>
+        {!!missed.length && <p>복습을 누르면 해당 유형에서 틀리거나 답을 마치지 못한 문제만 다시 풀 수 있어요.</p>}
+        <ul className={s.byType}>
+          {resultsByType(questions,r).map(group => <li key={group.type}>
+            <div>
+              <strong>{group.type}</strong>
+              <span>{group.score} / {group.total}점</span>
+              <progress value={group.score} max={group.total} aria-label={group.type + ' 획득 점수'}/>
+              <small>{group.count}문제 중 {group.right}문제 정답</small>
+            </div>
+            {group.retry.length > 0 ? <button type="button" className={s.batch}
+              aria-label={group.type + ' ' + group.retry.length + '개 복습'} onClick={() => start(group.retry)}>
+              {group.retry.length}개 복습
+            </button> : <b>완료</b>}
+          </li>)}
+        </ul>
+      </>}
       <h2>문제별 정답과 해설</h2>
       <p>번호를 누르면 내 답과 공단 해설을 확인할 수 있습니다.</p>
       <div className={s.numbers}>
@@ -229,8 +239,10 @@ function Session({ items, progress, setProgress }: {
             <Bookmark size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden="true"/>{saved ? '저장됨' : '저장'}
           </button>
         </div>
-        <h1 ref={heading} tabIndex={-1}>{q.prompt}</h1>
-        {q.figure && <Picture image={q.figure} alt={kind(q.id) + ' ' + q.id + '번 문제 그림'}/>}
+        {timed && !r.done && <p className={s.examTarget}>{r.target === categories.first.passing ? '1종' : '2종'} 보통 · 목표 {r.target}점 · {complete} / {r.ids.length}문제 답변 완료</p>}
+        <h1 ref={heading} tabIndex={-1}>{promptText(q)}</h1>
+        {q.figure && <Picture image={q.figure} alt={kind(q.id) + ' ' + q.id + '번 문제 그림'}
+          remaining={timed && !r.done ? timeLeft(remaining) : undefined}/>}
         {q.context && <ul className={s.context}>{q.context.map((line,i) => <li key={i}>{line}</li>)}</ul>}
         {q.video && <Movie item={q} graded={graded} exam={timed && !r.done} canReplace={!picked.length}
           replace={() => change((p, active) => ({ ...p, round: replaceMovie(items, active) }))}/>}

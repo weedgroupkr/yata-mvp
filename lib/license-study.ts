@@ -121,3 +121,20 @@ export function updateMistakes(mistakes: string[], id: string, correct: boolean)
   if (correct) return mistakes.filter(value => value !== id)
   return mistakes.includes(id) ? mistakes : [...mistakes, id]
 }
+
+export type Practice = { ids: string[]; index: number; picks: number[]; review: boolean }
+
+// Only persist question IDs and the answers the learner actually selected.
+export function readPractice(raw: string | null): Practice | null {
+  if (!raw) return null
+  try {
+    const r: Practice = JSON.parse(raw)
+    if (!Array.isArray(r?.ids) || !r.ids.length || r.ids.length > questions.length ||
+      new Set(r.ids).size !== r.ids.length || typeof r.review !== 'boolean' ||
+      !Number.isInteger(r.index) || r.index < 0 || r.index >= r.ids.length ||
+      !Array.isArray(r.picks) || ![r.index, r.index + 1].includes(r.picks.length)) return null
+    const list = r.ids.map(id => questions.find(q => q.id === id))
+    if (list.includes(undefined) || r.picks.some((n,i) => !Number.isInteger(n) || !list[i]?.choices[n])) return null
+    return r
+  } catch { return null }
+}

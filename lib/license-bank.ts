@@ -20,6 +20,11 @@ export function kind(id: number): Kind {
   return types[4]
 }
 
+// The printed bank directs readers to a separate website. Here the film is inline.
+export function promptText(q: Item) {
+  return q.video ? q.prompt.replace(/\s*\(홈페이지\s*참조\)\s*/, ' ').trim() : q.prompt
+}
+
 // YATA practice distribution. Always show the scoring rules before starting.
 export const blueprint = [
   { type: types[0], answers: 1, count: 17, points: 2 },
@@ -144,6 +149,19 @@ export function summary(items: Item[], r: Round) {
   return { questions, wrong, incomplete, score, correct: questions.length - wrong.length }
 }
 
+export function resultsByType(questions: Item[], r: Round) {
+  return types.map(type => {
+    const group = questions.filter(q => kind(q.id) === type)
+    const retry = group.filter(q => !matches(q, r.selections[q.id])).map(q => q.id)
+    const points = (q: Item) => rule(q)?.points ?? 0
+    return {
+      type, count: group.length, right: group.length - retry.length, retry,
+      score: group.reduce((sum, q) => sum + (matches(q, r.selections[q.id]) ? points(q) : 0), 0),
+      total: group.reduce((sum, q) => sum + points(q), 0),
+    }
+  })
+}
+
 export function finish(progress: Progress, items: Item[], timedOut = false): Progress {
   const r = progress.round
   if (!r || r.done) return progress
@@ -166,6 +184,6 @@ export function search(items: Item[], text: string) {
   const query = text.trim().replace(/\s/g, '').toLowerCase()
   if (!query) return items
   if (/^\d+번?$/.test(query)) return items.filter(q => q.id === parseInt(query, 10))
-  return items.filter(q => [q.prompt, ...q.choices, ...(q.context ?? [])].some(s =>
+  return items.filter(q => [promptText(q), ...q.choices, ...(q.context ?? [])].some(s =>
     s.replace(/\s/g, '').toLowerCase().includes(query)))
 }

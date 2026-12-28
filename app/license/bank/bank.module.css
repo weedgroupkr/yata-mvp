@@ -71,11 +71,28 @@
 .card, .result { padding: 22px 32px 28px; border: 1px solid var(--border); border-radius: 22px; }
 .save { gap: 5px; }
 .save[aria-pressed=true] { color: var(--orange); }
+.card .examTarget { font-size: 14px; font-variant-numeric: tabular-nums; }
 .card h1, .result h1, .card [role=status] { scroll-margin-top: 240px; outline: none; }
 .card [role=status] { scroll-margin-top: 140px; }
 .study .card h1 { font-size: clamp(19px, 2.6vw, 24px); line-height: 1.5; letter-spacing: -.035em; margin-top: 6px; white-space: pre-line; }
-.figure { display: block; max-width: 100%; width: fit-content; margin: 14px auto; cursor: zoom-in; }
-.figure img { display: block; max-width: 100%; height: auto; }
+.figure { display: grid; justify-items: center; max-width: 100%; width: fit-content; margin: 14px auto 6px; background: white; border: 0; padding: 0; cursor: zoom-in; }
+.figure img { display: block; max-width: 100%; min-width: 0; height: auto; }
+.figure span { display: flex; align-items: center; gap: 5px; font-size: 14px; color: var(--green); font-weight: 700; min-height: 40px; }
+.viewer { width: min(960px, 100% - 16px); max-width: none; max-height: calc(100dvh - 16px); border: 0; border-radius: 18px; margin: auto; padding: 8px 12px; color: var(--ink); }
+.viewer::backdrop { background: #071a1be0; }
+.viewer .row { gap: 6px; font-size: 14px; flex-wrap: nowrap; font-variant-numeric: tabular-nums; }
+.viewer button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; background: #edf4f1; color: var(--green); border-radius: 50%; }
+.viewer button:disabled { opacity: .5; cursor: default; }
+.canvas { margin: 6px 0; max-height: calc(100dvh - 158px); overflow: auto; overscroll-behavior: contain; }
+.canvas img { display: block; max-width: none; height: auto; }
+.byType { margin: 10px 0 24px; list-style: none; padding: 0; }
+.byType li { display: flex; align-items: center; gap: 20px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 15px; }
+.byType div { display: grid; flex: 1; grid-template-columns: 1fr auto; gap: 5px; }
+.byType div progress, .byType small { grid-column: 1 / -1; margin: 0; }
+.byType small { color: var(--muted); font-size: 13px; }
+.byType b, .byType button { color: var(--green); width: 82px; text-align: center; }
+.byType button { background: #edf7f3; border-radius: 10px; font-size: 14px; }
+.byType + h2 { margin-top: 26px; }
 .context { padding: 14px 18px 14px 34px; font-size: 15px; border-radius: 12px; background: #f1f6f4; line-height: 1.65; }
 .context li::marker { color: var(--green); }
 .movie { margin-block: 14px; background: #eff7f3; border-radius: 12px; padding-bottom: 4px; }
@@ -190,6 +207,8 @@
   .explain { padding: 14px; }
 }
 @media (max-width: 370px) {
+  .byType li { gap: 10px; font-size: 14px; }
+  .byType button, .byType b { width: 70px; }
   .dialog { padding: 12px 14px 16px; }
   .study > .row { font-size: 14px; gap: 4px; }
   .examTools { gap: 10px; }
