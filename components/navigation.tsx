@@ -10,6 +10,19 @@ import { Suspense, createContext, useContext, useEffect, useState, useSyncExtern
 import { clearLocations } from '@/lib/location-draft'
 import { supabase } from '@/lib/supabase'
 
+export function SiteFrame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
+  const path = usePathname()
+  const english = path === '/en/license' || path.startsWith('/en/license/')
+  const language = english ? 'en' : 'ko'
+  useEffect(() => { document.documentElement.lang = language }, [language])
+  return <>
+    <a className="skipLink" lang={language} href="#main-content">{english ? 'Skip to content' : '본문으로 바로가기'}</a>
+    {!english && <Header/>}
+    <div id="main-content" lang={language} tabIndex={-1}>{children}</div>
+    {!english && <>{footer}<BottomNav/></>}
+  </>
+}
+
 function NavLink(props: ComponentProps<typeof Link>) {
   const pathname = usePathname()
   const href = typeof props.href === 'string' ? props.href.split('?')[0] : props.href.pathname

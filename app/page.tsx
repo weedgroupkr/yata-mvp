@@ -97,7 +97,9 @@ export default function HomePage() {
     </section>
 
     <section className={'container ' + styles.license} aria-labelledby="license-title">
-      <div><IdCard size={26} aria-hidden="true"/><h2 id="license-title">운전면허를 준비 중이세요?</h2></div>
+      <div><IdCard size={26} aria-hidden="true"/><h2 id="license-title">운전면허를 준비 중이세요?</h2>
+        <Link className={styles.englishGuide} prefetch={false} href="/en/license" lang="en" aria-label="English guide to driving in Korea">English</Link>
+      </div>
       <nav aria-label="운전면허 준비">
         <Link prefetch={false} href="/license">면허 따는 법</Link>
         <Link prefetch={false} href="/license/written">필기 자료</Link>
