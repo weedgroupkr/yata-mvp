@@ -42,6 +42,9 @@ export default function Page() {
         <p>Find a question in the official English PDF. Updated {englishBank.date}.</p></div>
       <strong>Study in English <ArrowRight size={18} aria-hidden="true"/></strong>
     </Link>
+    <Link className={s.next} href="/en/license/test-prep" prefetch={false}>
+      <CarFront size={20} aria-hidden="true"/>Test centers, course videos and driving test practice<ArrowRight size={18} aria-hidden="true"/>
+    </Link>
     <Link className={s.next} href="/en/license/abroad" prefetch={false}>
       <Globe2 size={20} aria-hidden="true"/>Exchange a Korean license abroad<ArrowRight size={18} aria-hidden="true"/>
     </Link>

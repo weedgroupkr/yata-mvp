@@ -18,6 +18,52 @@ const { questions, topics, trafficLaw, updateMistakes, readPractice } = load('li
 const { links, englishBank, englishPage } = load('lib/english-license.ts')
 const { issuers, regions, writtenRule } = load('lib/license-exchange.ts')
 const { destinations, otherDestination, findDestination, resources } = load('lib/license-abroad.ts')
+const { testCenters, readPrepLocation, prepLinks, retakeDate } = load('lib/license-prep.ts')
+const { examples } = load('lib/license-scenarios.ts')
+
+test('test center notices and route videos are scoped to the selected office', () => {
+  assert.equal(testCenters.length, 27)
+  for (const field of ['id', 'office', 'notices', 'videos']) {
+    assert.equal(new Set(testCenters.map(c => c[field])).size, 27)
+  }
+  assert.deepEqual(Array.from(testCenters.filter(c => c.offsiteExam), c => c.ko).sort(),
+    ['문경','강릉','태백','광양','충주','춘천'].sort())
+  for (const center of testCenters) {
+    const { stage, center: found } = readPrepLocation('road-' + center.id)
+    assert.equal(stage, 'road')
+    assert.equal(found, center)
+    assert.ok(center.address && center.ko && center.en)
+    const query = new URL(center.notices).searchParams
+    assert.equal(query.get('bcstIdx2'), String(center.office))
+    assert.equal(query.get('bcstIdx1'), String(center.region))
+    assert.equal(new URL(center.videos).searchParams.get('sv'), center.ko.replace('부산',''))
+  }
+  assert.equal(readPrepLocation('visit-busan-bukbu').center.office, 78)
+  assert.equal(readPrepLocation('course-busan-nambu').center.office, 77)
+  assert.equal(readPrepLocation('road-unknown').center, undefined)
+  assert.equal(readPrepLocation('other').stage, 'visit')
+  for (const url of Object.values(prepLinks)) assert.equal(new URL(url).protocol, 'https:')
+})
+
+test('retake waiting period uses calendar days without assuming availability', () => {
+  assert.equal(retakeDate('2026-12-28', 'written'), '2026-12-29')
+  assert.equal(retakeDate('2026-12-28', 'course'), '2026-12-31')
+  assert.equal(retakeDate('2026-12-31', 'road'), '2027-01-03')
+  assert.equal(retakeDate('2028-02-27', 'course'), '2028-03-01')
+  for (const invalid of ['', 'not-a-date', '2027-02-29', '2026-04-31','2026-13-01','2026-2-1']) {
+    assert.equal(retakeDate(invalid, 'written'), null)
+  }
+})
+
+test('driving drills distinguish deductions and immediate failures under annexes 24 and 26', () => {
+  assert.deepEqual(Array.from(examples.course, c => c.points), [10,null,5,null,10,10,15,null])
+  assert.deepEqual(Array.from(examples.road, c => c.points), [7,10,null,10,7,null,7,null])
+  for (const lang of ['ko','en']) {
+    for (const item of [...examples.course, ...examples.road]) {
+      assert.ok(item[lang][0] && item[lang][1])
+    }
+  }
+})
 
 test('outbound guide resolves only documented destinations with bilingual sources', () => {
   const all = [...destinations, otherDestination]

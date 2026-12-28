@@ -25,10 +25,14 @@
 .menu a { padding: 20px 2px 17px; border-bottom: 3px solid transparent; color: var(--muted); }
 .menu a[aria-current], .menu a:hover { color: var(--orange); border-color: currentColor; }
 .menu a.english { color: var(--green); margin-left: auto; }
-.abroad { display: flex; gap: 11px; align-items: center; padding: 17px 20px; margin-top: 15px; border-radius: 15px; background: #e8f5ef; color: #105a52; font-weight: 750; }
-.abroad svg { flex: none; }
-.abroad span { margin-right: auto; }
-.abroad:hover { text-decoration: underline; text-underline-offset: 4px; }
+.moreGuides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+.abroad, .prep { display: flex; gap: 11px; align-items: center; padding: 17px 20px; border-radius: 15px; background: #e8f5ef; color: #105a52; font-weight: 750; }
+.prep { color: white; background: #135a51; }
+.prep small { display: block; margin-top: 4px; font-weight: 500; color: #d3f5ed; }
+.moreGuides svg { flex: none; }
+.moreGuides span { margin-right: auto; }
+.moreGuides a:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 720px) { .moreGuides { grid-template-columns: 1fr; } }
 @media (min-width:661px) and (max-width:780px) { .menu { gap: 15px; } }
 @media (max-width:360px) { .main .menu a { font-size: 12px; letter-spacing: -.04em; } }
 .resume { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; padding: 14px; color: #104e45; background: #e9f7f0; border-radius: 14px; font-size: 15px; }
