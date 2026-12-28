@@ -13,6 +13,7 @@ export const sources = {
   schedule: portal + 'applyTfcSftEdu/selectApplyTfcSftEduSchedule.do?menuCd=MN-PO-1121',
   category: guide + '16.do?menuCd=MN-PO-1116',
   written: guide + '08.do?menuCd=MN-PO-1114',
+  subjects: 'https://www.easylaw.go.kr/CSP/CnpClsMain.laf?csmSeq=668&ccfNo=2&cciNo=2&cnpClsNo=1',
   course: guide + '09.do?menuCd=MN-PO-1115',
   road: guide + '11.do',
   korean: bank + 'Kor.do?bbscttSn=1955&menuCd=MN-PO-1151',
@@ -31,7 +32,7 @@ export const categories = {
   first: { title: '1종 보통', passing: 70, seats: 15 },
 } as const
 export type Category = keyof typeof categories
-export const writtenExam = { count: 40, minutes: 40 }
+export const writtenExam = { count: 40, minutes: 40, maxScore: 100 } as const
 
 export const steps = [
   {

@@ -36,7 +36,22 @@
 .info summary { min-height: 44px; display: flex; align-items: center; gap: 10px; color: var(--green); font-weight: 700; }
 .info summary::before { content: '+'; font-size: 19px; }
 .info[open] summary::before { content: '−'; }
-.info ul { display: flex; gap: 6px 20px; padding: 0; list-style: none; flex-wrap: wrap; }
+.guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; padding: 20px; border: 1px solid var(--border); border-radius: 18px; margin: 4px 0 14px; }
+.guide h3, .weights caption { font-weight: 700; font-size: 17px; text-align: left; color: var(--ink); }
+.guide p { margin-top: 8px; }
+.guide .links { display: flex; flex-wrap: wrap; gap: 0 16px; margin-bottom: 10px; }
+.weights { width: 100%; border-collapse: collapse; text-align: right; font-variant-numeric: tabular-nums; }
+.weights caption { padding-bottom: 12px; }
+.weights th, .weights td { padding: 7px 8px; border-bottom: 1px solid var(--border); }
+.weights tr > :first-child { text-align: left; }
+.weights thead, .weights tfoot { color: var(--green); background: #eff7f5; font-weight: 700; }
+@media (max-width: 840px) {
+  .guide { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 14px; }
+}
+@media (max-width: 420px) {
+  .guide { border: 0; padding: 8px 0; }
+  .weights th, .weights td { padding-inline: 3px; font-size: 13px; }
+}
 .library { margin-top: 32px; }
 .library h2 { scroll-margin-top: 90px; }
 .row > span { color: var(--green); font-weight: 700; font-size: 15px; }

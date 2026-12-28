@@ -1,3 +1,5 @@
+import { categories, writtenExam } from './license'
+
 // Public Korean ordinary, large and special vehicle exam bank. IDs match the PDF.
 export const edition = '20261130'
 export const bankPath = '/bank/' + edition + '/'
@@ -32,12 +34,35 @@ export const blueprint = [
   { type: types[0], answers: 2, count: 4, points: 3 },
   { type: types[1], answers: 2, count: 6, points: 3 },
   { type: types[2], answers: 2, count: 7, points: 3 },
-  // #931 is a two-answer sign. The section has one weight for either format.
-  { type: types[3], answers: null, count: 5, points: 2 },
+  { type: types[3], answers: 1, count: 5, points: 2 },
   { type: types[4], answers: 1, count: 1, points: 5 },
-]
+] as const
 export function rule(q: Item) {
-  return blueprint.find(s => s.type === kind(q.id) && (s.answers === null || s.answers === q.answers.length))
+  // Keep the weight of the two-answer sign #931 in previously saved exams.
+  return blueprint.find(s => s.type === kind(q.id) && (s.answers === q.answers.length || q.id === 931))
+}
+
+// YATA editorial tags for the 20261130 edition, not official per-item labels.
+// Review the IDs on each bank update. Keep shared traffic rules in both classes.
+const vehicleCare = new Set([
+  39, 40, 41, 42, 43, 44, 45, 46, 47, 49,
+  50, 51, 52, 54, 55, 57, 79, 419, 422, 446,
+  448, 466, 467, 469, 475, 492, 494, 590, 591, 592,
+  593, 594, 595, 596, 597, 598, 599, 601, 602, 603,
+  604, 605, 606, 607, 608, 609, 610, 751, 907, 1009,
+  1010, 1012, 1118, 1119,
+])
+const specialistOperation = new Set([
+  611, 614, 615, 619, 622, 623, 624, 627, 642, 644,
+  645, 647, 649, 651, 653, 654, 655, 656, 657, 659,
+  662, 663, 664, 665, 666, 667, 668, 669, 670, 672,
+  673, 674, 675, 676, 678, 679, 680, 1122, 1125, 1126,
+  1127, 1128, 1129, 1130, 1131, 1132, 1133, 1134, 1135, 1136,
+])
+export const careWeights = [2, 3] as const
+export function mockSubject(id: number) {
+  if (specialistOperation.has(id) || id === 931) return null
+  return vehicleCare.has(id) ? 'care' : 'traffic'
 }
 
 export function validateBank(items: Item[]) {
@@ -47,6 +72,7 @@ export function validateBank(items: Item[]) {
       q.choices.length !== (q.id >= 681 && q.id <= 865 ? 5 : 4) ||
       q.choices.some(c => typeof c !== 'string' || !c.trim()) ||
       !Array.isArray(q.answers) || ![1,2].includes(q.answers.length) || !rule(q) ||
+      (q.id === 931 && q.answers.length !== 2) ||
       new Set(q.answers).size !== q.answers.length ||
       typeof q.explanation !== 'string' || (!q.explanation.trim() && q.id !== 964) ||
       (q.notes?.length ?? 0) !== ([434,461,964].includes(q.id) ? 1 : q.id === 982 ? 2 : 0) ||
@@ -70,8 +96,22 @@ export function sample<T>(input: T[], count: number) {
 }
 
 export function makeExam(items: Item[]) {
-  return blueprint.flatMap(group =>
-    sample(items.filter(q => rule(q) === group), group.count).map(q => q.id))
+  // Reserve two questions worth five points, then fill the remaining slots
+  // within each format. Shuffle the reserved questions into their sections.
+  const care = items.filter(q => mockSubject(q.id) === 'care')
+  const reserved = careWeights.map(points => {
+    const [q] = sample(care.filter(item => rule(item)?.points === points), 1)
+    if (!q) throw Error('Missing vehicle-care questions')
+    return q
+  })
+  const traffic = items.filter(q => mockSubject(q.id) === 'traffic')
+  return blueprint.flatMap(group => {
+    const chosen = reserved.filter(q => rule(q) === group)
+    const others = sample(traffic.filter(q => rule(q) === group), group.count - chosen.length)
+    const section = [...chosen, ...others]
+    if (section.length !== group.count) throw Error('Incomplete exam section')
+    return sample(section, group.count).map(q => q.id)
+  })
 }
 
 // A learner without WMV playback can take a different five-point video question.
@@ -123,7 +163,7 @@ export function readProgress(raw: string | null, items: Item[]): Progress {
   const value = JSON.parse(raw)
   const validId = (id: number) => Number.isInteger(id) && id >= 1 && id <= items.length
   const ids = (v: number[]) => Array.isArray(v) && v.every(validId) && new Set(v).size === v.length
-  const validTarget = (v: number) => v === 60 || v === 70
+  const validTarget = (v: number) => v === categories.second.passing || v === categories.first.passing
   const last: Record<number, boolean> = {}
   for (const item of items) {
     const status = value?.last?.[item.id]
@@ -131,13 +171,13 @@ export function readProgress(raw: string | null, items: Item[]): Progress {
   }
   const saved = ids(value?.saved) ? value.saved : []
   const scores = Array.isArray(value?.scores) ? value.scores.filter((v: Progress['scores'][number]) =>
-    Number.isInteger(v?.score) && v.score >= 0 && v.score <= 100 && validTarget(v.target)).slice(-5) : []
+    Number.isInteger(v?.score) && v.score >= 0 && v.score <= writtenExam.maxScore && validTarget(v.target)).slice(-5) : []
   const r: Round = value?.round
   let round: Round | null = null
-  if (r && ids(r.ids) && r.ids.length > 0 && r.ids.length <= 40 &&
+  if (r && ids(r.ids) && r.ids.length > 0 && r.ids.length <= writtenExam.count &&
     Number.isInteger(r.index) && validId(r.ids[r.index]) && typeof r.done === 'boolean' &&
     validTarget(r.target) && ids(r.checked) && r.checked.every(id => r.ids.includes(id)) &&
-    (r.deadline === null || (r.ids.length === 40 && Number.isSafeInteger(r.deadline) && r.deadline > 0 &&
+    (r.deadline === null || (r.ids.length === writtenExam.count && Number.isSafeInteger(r.deadline) && r.deadline > 0 &&
       r.checked.length === 0 && blueprint.every(b => r.ids.filter(id => rule(items[id - 1]) === b).length === b.count))) &&
     r.selections && typeof r.selections === 'object' && r.ids.every(id => {
       const choices = r.selections[id] ?? []
@@ -155,7 +195,7 @@ export function summary(items: Item[], r: Round) {
   const incomplete = wrong.filter(q => !isAnswered(q, r))
   const score = questions.reduce((sum, q) =>
     sum + (matches(q, r.selections[q.id]) ? (rule(q)?.points ?? 0) : 0), 0)
-  return { questions, wrong, incomplete, score, correct: questions.length - wrong.length }
+  return { questions, wrong, incomplete, score, correct: questions.length - wrong.length, passed: score >= r.target }
 }
 
 export function resultsByType(questions: Item[], r: Round) {

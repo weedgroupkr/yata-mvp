@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ArrowRight, BookOpen, Clock3, LibraryBig, ListChecks, Route } from 'lucide-react'
 import { bankStorage } from '@/lib/license-bank'
-import { categories, steps, type Category } from '@/lib/license'
+import { categories, steps, writtenExam, type Category } from '@/lib/license'
 import s from './license.module.css'
 
 type Progress = { category: Category; done: string[]; missed: string[] }
@@ -94,8 +94,9 @@ function ExamReminder() {
       try {
         const r = JSON.parse(localStorage.getItem(bankStorage) || 'null')?.round
         setExam(r && !r.done && Number.isSafeInteger(r.deadline) && r.deadline > 0 &&
-          [60,70].includes(r.target) && r.ids?.length === 40 && Number.isInteger(r.index) &&
-          r.index >= 0 && r.index < 40 ? r : null)
+          (r.target === categories.first.passing || r.target === categories.second.passing) &&
+          r.ids?.length === writtenExam.count && Number.isInteger(r.index) &&
+          r.index >= 0 && r.index < writtenExam.count ? r : null)
         setNow(Date.now())
       } catch { setExam(null) }
     }
@@ -123,7 +124,7 @@ function ExamReminder() {
   return <Link href="/license/bank" className={s.resume}>
     <Clock3 size={20} aria-hidden="true"/>
     <span><strong>{running ? '모의고사 이어 풀기' : '시간 종료 · 모의고사 결과 확인'}</strong>
-      <small>{exam.target === 70 ? '1종' : '2종'} 보통 · {exam.index + 1} / 40번</small>
+      <small>{exam.target === categories.first.passing ? '1종' : '2종'} 보통 · {exam.index + 1} / {writtenExam.count}번</small>
     </span>
     {running && <b role="timer">{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')} 남음</b>}
     <ArrowRight size={18} aria-hidden="true"/>

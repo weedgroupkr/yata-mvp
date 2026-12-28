@@ -5,10 +5,15 @@ const vm = require('node:vm')
 const ts = require('typescript')
 const { createHash } = require('node:crypto')
 
-const bank = {}
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/license-bank.ts','utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText, { exports: bank })
+function load(file, imports = {}) {
+  const exports = {}
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, { exports, require: name => imports[name] })
+  return exports
+}
+const license = load('lib/license.ts')
+const bank = load('lib/license-bank.ts', { './license': license })
 const base = 'public' + bank.bankPath
 const items = JSON.parse(fs.readFileSync(base + 'questions.json', 'utf8'))
 
@@ -120,6 +125,59 @@ test('bank uses exact number lookup, ignores whitespace, and respects multiple s
   assert.deepEqual([...bank.choose([3,4],1,2)],[3,4])
   assert.deepEqual([...bank.choose([4,3],4,2)],[3])
   assert.deepEqual([...bank.choose([1],2,1)],[2])
+})
+
+test('new ordinary mocks preserve the six format quotas and both subject shares', () => {
+  const expected = [
+    ['문장형',1,17,2], ['문장형',2,4,3], ['사진형',2,6,3],
+    ['일러스트형',2,7,3], ['안전표지형',1,5,2], ['동영상형',1,1,5],
+  ]
+  const layout = expected.flatMap(([type,answers,n,points]) => Array.from({length:n},()=>[type,answers,points]))
+  assert.equal(layout.length,license.writtenExam.count)
+  assert.equal(layout.reduce((sum,row) => sum + row[2],0),license.writtenExam.maxScore)
+  assert.equal(bank.mockSubject(634),'traffic')
+  assert.equal(bank.mockSubject(1009),'care')
+  assert.equal(bank.mockSubject(1134),null)
+  for (let i = 0; i < 250; i++) {
+    const ids = Array.from(bank.makeExam(items))
+    assert.equal(new Set(ids).size,40)
+    assert.deepEqual(ids.map(id => {
+      const q = items[id-1]
+      return [bank.kind(id),q.answers.length,bank.rule(q).points]
+    }),layout)
+    assert.equal(ids.filter(id => bank.mockSubject(id) === 'traffic').length,38)
+    const care = ids.filter(id => bank.mockSubject(id) === 'care')
+    assert.deepEqual(care.map(id => bank.rule(items[id-1]).points).sort(),[2,3])
+  }
+})
+
+test('previously started rounds can still score the two-answer sign and specialist items', () => {
+  const ids = Array.from(bank.makeExam(items))
+  ids[0] = 1134
+  ids[34] = 931
+  const selections = Object.fromEntries(ids.map(id => [id,items[id-1].answers]))
+  const round = { ids, selections, checked:[], index:34, deadline:9999999, target:60, done:false }
+  const restored = bank.readProgress(JSON.stringify({round}),items)
+  assert.equal(restored.round.ids[34],931)
+  assert.equal(bank.summary(items,restored.round).score,100)
+  restored.round.selections[931] = [3]
+  assert.equal(bank.summary(items,restored.round).score,98)
+})
+
+test('inclusive cutoffs are based on weighted points, even if one answer is missing', () => {
+  const ids = Array.from(bank.makeExam(items))
+  // All 22 two-point questions, plus selected three- and five-point items.
+  for (const [target,score,twos,threes,movie] of [
+    [60,59,21,4,true], [60,60,21,6,false], [70,69,17,10,true], [70,70,17,12,false],
+  ]) {
+    const right = [...ids.slice(0,17), ...ids.slice(34,39)].slice(0,twos)
+      .concat(ids.slice(17,17+threes),movie ? [ids[39]] : [])
+    const selections = Object.fromEntries(right.map(id => [id,items[id-1].answers]))
+    selections[ids[33]] = items[ids[33]-1].answers.slice(0,1)
+    const result = bank.summary(items,{ids,selections,target})
+    assert.equal(result.score,score)
+    assert.equal(result.passed,score >= target)
+  }
 })
 
 test('balanced 40 item exams score 100, preserve partial and missing answers and finalize once', () => {
