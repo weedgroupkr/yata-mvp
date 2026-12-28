@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, MapPin, Printer, Route } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, Download, MapPin, Printer, Route } from 'lucide-react'
 import { links as english, reviewed } from '@/lib/english-license'
 import { steps, checkedOn } from '@/lib/license'
 import { materials } from '@/lib/license-test-guide'
@@ -105,7 +105,12 @@ export function TestPrep({ lang }: { lang: Language }) {
       <strong><Route size={19} aria-hidden="true"/>{ko ? '1·2종 보통 · 시험장 직접 응시' : 'Class 1 & 2 ordinary · Test center route'}</strong>
       <div className={s.head}>
         <h1>{ko ? '운전면허 시험 실전 준비' : 'Driving test preparation'}</h1>
-        <button type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true"/>{ko ? '인쇄' : 'Print'}</button>
+        <div className={s.tools}>
+          <a href={'/study/YATA-driving-test-' + lang + '.pdf'} download>
+            <Download size={17} aria-hidden="true"/>{ko ? '실전 노트 PDF · 8쪽' : '8-page PDF workbook'}
+          </a>
+          <button type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true"/>{ko ? '인쇄' : 'Print'}</button>
+        </div>
       </div>
       <p>{ko ? '지금 준비하는 단계를 선택하세요. 시험장을 고르면 공지와 주행 영상을 바로 볼 수 있어요.'
         : 'Pick a stage, then choose a test center to find its notices and route videos.'}</p>

@@ -25,7 +25,9 @@
 .prep header strong { font-size: 15px; color: #ad390e; }
 .head, .end, .count { justify-content: space-between; }
 .prep header h1 { margin: 9px 0 0; font-size: clamp(29px,4.1vw,48px); line-height: 1.2; text-wrap: balance; }
-.head button, .end a { flex: none; }
+.tools { display: flex; align-items: center; gap: 14px; flex: none; flex-wrap: wrap; }
+.tools a { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #89afa5; }
+.end a { flex: none; }
 .prep header p { font-size: 17px; }
 .tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; margin: 23px 0; padding: 5px; background: #edf3f1; border-radius: 16px; }
 .tabs a { justify-content: center; color: #375854; padding: 8px 4px; border-radius: 12px; min-height: 50px; text-align: center; font-size: 16px; }
@@ -74,6 +76,8 @@
 .end { margin-top: 18px; }
 .printOnly { display: none; }
 @media (max-width: 900px) {
+  .head { display: block; }
+  .tools { margin-top: 10px; gap: 6px 16px; }
   .columns { gap: 15px; grid-template-columns: minmax(0,1fr) 285px; }
   .panel, .center, .practice, .retake, .booking { padding: 18px; border-radius: 16px; }
 }
@@ -81,7 +85,8 @@
   .prep { margin-top: 18px; }
   .prep header p { font-size: 16px; }
   .prep h2 { font-size: 20px; }
-  .head button { padding: 8px; gap: 4px; font-size: 14px; }
+  .tools button, .tools a { gap: 5px; font-size: 14px; }
+  .tools button { padding: 8px 10px; }
   .columns { grid-template-columns: minmax(0,1fr); }
   .columns[data-intro=true] .side { grid-row: 1; }
   .panel li { display: block; }
@@ -97,14 +102,15 @@
 }
 @media (max-width: 390px) {
   .tabs a { font-size: 12px; }
-  .head button svg { display: none; }
+  .tools { gap: 4px 10px; }
+  .tools button svg { display: none; }
   .prep header h1 { font-size: 26px; }
   .panel, .center, .practice, .retake, .booking { padding: 15px; }
 }
 @media print {
   :global(main):has(> .prep) > :not(.prep),
   :global(body):has(.prep) :is(nav,footer,:global(.header),:global(.bottomNav),:global(.skipLink)),
-  .prep :is(a,button,header p,.select,.interactive,.resources,.retake,.end,.center .small,.side) { display: none !important; }
+  .prep :is(a,button,header p,.tools,.select,.interactive,.resources,.retake,.end,.center .small,.side) { display: none !important; }
   .prep, .prep header { margin: 0; }
   .prep header h1 { font-size: 18pt; margin: 5pt 0; }
   .prep h2 { font-size: 14pt; }

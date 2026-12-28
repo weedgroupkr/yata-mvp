@@ -1,2 +1,3 @@
 # Release files are verified byte-for-byte against the published Git blob.
 supabase/releases/*.sql text eol=lf
+public/study/*.pdf binary

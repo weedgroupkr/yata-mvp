@@ -4,6 +4,16 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const ts = require('typescript')
 
+test('both driving test workbooks include eight pages and the matching online guide', () => {
+  for (const lang of ['ko', 'en']) {
+    const pdf = fs.readFileSync('public/study/YATA-driving-test-' + lang + '.pdf', 'latin1')
+    assert.ok(pdf.startsWith('%PDF-'))
+    assert.equal(pdf.match(/\/Type\s*\/Page\b/g)?.length, 8)
+    const guide = 'https://yata-mvp-gules.vercel.app' + (lang === 'en' ? '/en' : '') + '/license/test-prep#'
+    for (const stage of ['visit', 'written', 'course', 'permit', 'road']) assert.ok(pdf.includes(guide + stage))
+  }
+})
+
 function load(file) {
   const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
