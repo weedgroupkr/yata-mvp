@@ -56,6 +56,7 @@ function Center({ lang, stage, center }: ReturnType<typeof readPrepLocation> & {
           {center.routes.map(({ letter, url }) => <Source key={letter} href={url}
             title={ko ? letter + '코스' : 'Route ' + letter}/>)}
         </div>
+        {ko && <Source href={'/license/videos#road-' + center.id} title="야타에서 코스별 영상 보기"/>}
         <p className={s.small}>{ko
           ? '영상은 촬영 당시의 경로입니다. 변경 사항과 예비 코스는 시험장 공지에서 확인하세요. 실제 운전 중에는 현장 표지와 신호를 따르세요.'
           : 'Routes may have changed since filming. Check recent notices for updates and reserve routes. Follow current signs and signals when driving.'}</p>

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { DomesticOnly, GuideLanguage } from '@/components/license-navigation'
-import { ArrowRight, BookOpen, Clock3, LibraryBig, ListChecks, Route } from 'lucide-react'
+import { ArrowRight, BookOpen, CirclePlay, Clock3, LibraryBig, ListChecks, Route } from 'lucide-react'
 import { bankStorage } from '@/lib/license-bank'
 import { categories, steps, writtenExam, type Category } from '@/lib/license'
 import s from './license.module.css'
@@ -138,11 +138,12 @@ export function GuideMenu() {
     ['/license', '취득 절차', Route],
     ['/license/written', '필기 자료', BookOpen],
     ['/license/bank', '문제은행', LibraryBig],
+    ['/license/videos', '동영상', CirclePlay],
     ['/license/practice', '연습 문제', ListChecks],
   ] as const
   return <><nav className={s.menu} aria-label="운전면허 가이드">
     {pages.map(([href, label, Icon]) => (
-      <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
+      <Link key={href} href={href} prefetch={href === '/license/videos' ? false : null} aria-current={path === href ? 'page' : undefined}>
         <Icon size={18} aria-hidden="true" />{label}
       </Link>
     ))}

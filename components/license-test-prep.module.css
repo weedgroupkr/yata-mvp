@@ -92,7 +92,7 @@
   .tools button { padding: 8px 10px; }
   .columns { grid-template-columns: minmax(0,1fr); }
   .columns[data-intro=true] .side { grid-row: 1; }
-  .routes { grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); }
+  @media (min-width: 480px) { .routes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .panel li { display: block; }
   .panel li b { float: left; width: 24px; height: 24px; margin-right: 8px; }
   .panel li p { clear: both; margin-top: 9px; }

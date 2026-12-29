@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowRight, Bookmark, BookOpen, Clock3, LibraryBig, Search } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, Bookmark, BookOpen, CirclePlay, Clock3, LibraryBig, Search } from 'lucide-react'
 import { bankEffective, categories, sources, writtenExam } from '@/lib/license'
 import { bankSize, bankStorage, careWeights, examPlan, kind, makeExam, photoCounts, promptText, sample, search, types, visualCount,
   type Item, type PhotoCount, type Progress } from '@/lib/license-bank'
@@ -131,6 +132,9 @@ export function Library({ items, progress, start, clear, browse, setBrowse, phot
         <span className={g.eyebrow}><LibraryBig size={16} aria-hidden="true"/>한국도로교통공단 · {bankEffective} 시행</span>
         <h1 id="bank-home" tabIndex={-1}>운전면허 문제은행</h1>
         <p>1·2종 보통과 대형·특수 통합 문제로 연습합니다. 면허를 선택하면 보통면허 합격 기준이 바뀝니다.</p>
+        <Link href="/license/videos#written" prefetch={false} className={g.inline}>
+          <CirclePlay size={18} aria-hidden="true"/>필기 영상 모아보기
+        </Link>
       </div>
       <ClassPicker/>
     </header>

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import {
   ArrowRight, ArrowLeftRight, Bell, BookOpen, CalendarCheck, CarFront, ChevronDown,
-  CircleParking, IdCard, MapPin, MoonStar, Route, Search, TrafficCone, Waypoints,
+  CircleParking, CirclePlay, IdCard, MapPin, MoonStar, Route, Search, TrafficCone, Waypoints,
 } from 'lucide-react'
 import { InstructorCard } from '@/components/instructor-card'
 import { DirectoryLink } from '@/components/directory-link'
@@ -96,6 +96,13 @@ export default function HomePage() {
       </div>
     </section>
 
+    <nav className={'container ' + styles.videos} aria-label="운전면허 동영상 학습">
+      <Link href="/license/videos" prefetch={false}>
+        <CirclePlay size={24} aria-hidden="true"/>운전면허 동영상 학습
+      </Link>
+      <Link href="/license/videos#written" prefetch={false}>필기 영상 <span>35개</span><ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link href="/license/videos#road" prefetch={false}>도로주행 영상 <span>108개</span><ArrowRight size={16} aria-hidden="true"/></Link>
+    </nav>
     <section className={'container ' + styles.license} aria-labelledby="license-title">
       <div><IdCard size={26} aria-hidden="true"/><h2 id="license-title">운전면허를 준비 중이세요?</h2>
         <Link className={styles.englishGuide} prefetch={false} href="/en/license" lang="en" aria-label="English guide to driving in Korea">English</Link>
