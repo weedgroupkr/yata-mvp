@@ -141,6 +141,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await require('./english-license.cjs')(study.page, origin)
     await require('./license-abroad.cjs')(study.page, origin)
     await require('./license-test-prep.cjs')(study.page, origin)
+    await require('./license-videos.cjs')(study.page, origin)
     assert.equal(study.state.calls.filter(c => c.method !== 'GET').length, 0)
     await study.page.context().close()
     const { page: guest, state: guestState } = await session()

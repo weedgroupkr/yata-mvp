@@ -7,13 +7,15 @@ import { Reference } from '../reference'
 import g from '../license.module.css'
 import s from './bank.module.css'
 
-export function Movie({ item, graded, exam, canReplace, replace }: {
+export function Movie({ item, graded, exam, canReplace, replace, onComplete }: {
   item: Item
   graded: boolean
+  onComplete?: () => void
+} & ({ exam?: false; canReplace?: never; replace?: never } | {
   exam: boolean
   canReplace: boolean
   replace: () => void
-}) {
+})) {
   const player = useRef<HTMLVideoElement>(null)
   const [state, setState] = useState<'idle' | 'active' | 'ended' | 'error'>('idle')
   const video = item.video
@@ -38,7 +40,7 @@ export function Movie({ item, graded, exam, canReplace, replace }: {
     <div className={s.screen}>
       <video ref={player} controls={state === 'active'} playsInline preload="none"
         aria-label={exam ? '모의고사 문제 영상' : `공단 ${item.id}번 문제 영상`}
-        onError={() => setState('error')} onEnded={() => setState('ended')}
+        onError={() => setState('error')} onEnded={() => { setState('ended'); onComplete?.() }}
         onPlaying={() => setState('active')}/>
       {state !== 'active' && <button type="button" className={s.play} onClick={play}>
         {state === 'idle' ? <Play fill="currentColor" size={22} aria-hidden="true"/> : <RotateCcw size={22} aria-hidden="true"/>}

@@ -33,7 +33,7 @@
 .moreGuides span { margin-right: auto; }
 .moreGuides a:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 720px) { .moreGuides { grid-template-columns: 1fr; } }
-@media (min-width:661px) and (max-width:780px) { .menu { gap: 15px; } }
+@media (min-width:661px) and (max-width:840px) { .menu { gap: 12px; } }
 @media (max-width:360px) { .main .menu a { font-size: 12px; letter-spacing: -.04em; } }
 .resume { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; padding: 14px; color: #104e45; background: #e9f7f0; border-radius: 14px; font-size: 15px; }
 .resume span { flex: 1; }
@@ -187,7 +187,8 @@
   .main h1 { font-size: clamp(26px,7.4vw,33px); }
   .main p { font-size: 14px; }
   .menu { justify-content: space-between; gap: 0; margin-bottom: 18px; }
-  .menu a { justify-content: center; flex: 1; font-size: 14px; padding: 15px 0 12px; gap: 5px; }
+  .menu a { justify-content: center; font-size: 14px; padding: 15px 0 12px; gap: 5px; }
+  .menu a.english { margin-left: 0; }
   .menu svg { display: none; }
   .hero { padding: 22px; border-radius: 20px; }
   .hero > div { max-width: none; }
@@ -229,6 +230,7 @@
   .answers strong svg { display: none; }
 }
 @media (max-width: 420px) {
+  .menu a { font-size: 13px; letter-spacing: -.04em; }
   .hero > svg { width: 50%; right: -18px; }
   .hero .primary { margin-top: 26px; }
 }

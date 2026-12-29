@@ -7,10 +7,15 @@
 | `/license` | 면허 종류 비교, 단계별 준비물·비용 확인, 진행 상태 표시 | `lib/license.ts`, `app/license/page.tsx`, `app/license/checklist.tsx` |
 | `/license/written` | 시험 기준 확인, 공단 자료 열기, 주제별 요약 읽기와 인쇄 | `app/license/written/`, `lib/license.ts`, `lib/license-study.ts` |
 | `/license/bank` | 한국어 공단 문제 검색, 유형별 연습, 40분 모의고사, 채점과 해설 | `app/license/bank/`, `lib/license-bank.ts`, `public/bank/20261130/` |
+| `/license/videos` | 필기 영상 번호 선택, 문제·해설, 시험장 검색과 도로주행 코스 재생 | `app/license/videos/`, `app/license/bank/movie.tsx`, `lib/license-prep.ts` |
 | `/en/license` | 외국인용 영어 안내와 신규 취득, 교환, 단기 방문, 필기자료 | `app/en/license/`, `lib/english-license.ts`, `lib/license-exchange.ts` |
 | `/license/practice` | 야타 자체 문제 풀기, 잠시 멈추고 이어 풀기, 해설과 근거 확인, 오답만 다시 풀기 | `app/license/practice/`, `lib/license-study.ts` |
 
 ## 소비자 흐름 점검
+
+- 홈의 동영상 메뉴에서 필기와 도로주행을 각각 연다. 예시 주소는 `/license/videos#written-982`와 `/license/videos#road-busan-bukbu`다. 선택을 바꾸면 이전 플레이어가 사라지고 새로고침 시 번호 또는 시험장만 복원된다.
+- 빌드에서 공단 문제은행의 동영상 문항만 골라 사용한다. 영상은 재생을 눌렀을 때 불러온다. 필기 영상 완료 기록은 `bankStorage + ':watched'`에 별도로 남고 정답을 골라도 문제은행과 모의고사 성적에 영향을 주지 않는다. 문제은행 개정 시 홈과 영상 화면의 수량과 번호, 해설 그림 및 각 문항의 정답 수를 확인한다.
+- 시험장의 A~D를 누를 때만 YouTube 플레이어를 표시한다. 공단 원본 연결과 플레이어가 같은 영상 ID를 가리키는지 확인한다. 자동 검사에서는 외부 플레이어 요청을 대체하므로 운영 점검 시 실제 재생도 따로 확인한다.
 
 - 취득 가이드에서 면허 종류를 선택하고 완료 표시를 한다. 다음 단계 버튼은 해당 안내를 열기만 하며 완료로 바꾸지 않는다. 다른 탭의 필기 자료에서 면허 종류를 바꾼 뒤에도 완료 표시와 오답이 유지되는지 확인한다. 일반 면허증과 모바일 IC 면허증의 총액은 발급비 차이만 반영한다.
 - 필기시험 당일 안내를 펼친 채 A4로 인쇄한다. 화면상의 접수 안내, 남은 시험 시간과 메뉴는 인쇄물에서 제외한다. 두 면허의 기준과 요약 12개가 한 장에 들어가는지 확인한다.
