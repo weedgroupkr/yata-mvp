@@ -12,7 +12,25 @@ module.exports = async function verifyVideoMenu(page, origin) {
     await route.fulfill({ contentType: 'text/html', body: '<title>Course player fixture</title>' })
   }
   const pattern = 'https://www.youtube-nocookie.com/embed/**'
+  const api = 'https://www.youtube.com/iframe_api'
+  let scripts = 0
+  const installPlayer = async route => {
+    scripts++
+    await route.fulfill({ contentType: 'application/javascript', body: `
+      window.YT = { Player: class {
+        constructor(frame, { events }) {
+          this.events = events
+          window.previousCourse = window.currentCourse
+          window.currentCourse = this
+        }
+        getCurrentTime() { return this.time || 0 }
+        destroy() { this.destroyed = true }
+      } }
+      window.onYouTubeIframeAPIReady()
+    ` })
+  }
   await page.route(pattern, intercept)
+  await page.route(api, installPlayer)
   try {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(origin + '/')
@@ -47,14 +65,52 @@ module.exports = async function verifyVideoMenu(page, origin) {
     assert.equal(await center.inputValue(), 'busan-bukbu')
     assert.equal(await main.locator('iframe,video').count(), 0)
     assert.equal(frames.length, 0)
+    assert.equal(scripts, 0)
     await button('A코스').click()
     const external = link(/YouTube에서 열기/)
     assert.equal(await external.getAttribute('href'), 'https://www.youtube.com/watch?v=bGMZORw4WJo')
+    await page.waitForFunction(() => window.currentCourse)
+    const player = main.locator('iframe')
+    const status = main.getByRole('region', { name: '도로주행 코스별 영상' }).getByRole('status')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await player.scrollIntoViewIfNeeded()
+    const src = new URL(await player.getAttribute('src'))
+    assert.equal(src.searchParams.get('origin'), new URL(origin).origin)
+    assert.equal(src.searchParams.get('enablejsapi'), '1')
+    await page.evaluate(() => window.currentCourse.events.onAutoplayBlocked())
+    await status.getByText(/자동 재생이 차단/).waitFor()
+    await page.evaluate(() => {
+      const target = window.currentCourse
+      target.time = 43.78
+      target.events.onStateChange({ data: 1 })
+      target.events.onError({ target, data: 5 })
+      target.events.onStateChange({ data: -1 })
+    })
+    await button('0:43부터 다시 시도').waitFor()
+    assert.equal(await link(/YouTube에서 이어 보기/).getAttribute('href'), 'https://www.youtube.com/watch?v=bGMZORw4WJo&t=43s')
+    await page.waitForFunction(() => {
+      const fallback = document.querySelector('main a[href*="&t=43s"]')
+      return fallback && fallback.getBoundingClientRect().bottom <= innerHeight - 64
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await button('0:43부터 다시 시도').click()
+    await page.waitForFunction(() => window.previousCourse?.destroyed)
+    assert.equal(new URL(await player.getAttribute('src')).searchParams.get('start'), '43')
+    await page.evaluate(() => window.previousCourse.events.onError({ target: window.previousCourse, data: 5 }))
+    await button('다시 불러오기').waitFor()
+    await page.evaluate(() => window.currentCourse.events.onStateChange({ data: 0 }))
+    await button('처음부터 다시 보기').click()
+    assert.equal(new URL(await player.getAttribute('src')).searchParams.has('start'), false)
+    assert.equal(await player.count(), 1)
     await center.selectOption('daejeon')
     await main.getByRole('heading', { name: '대전 시험장 안내' }).waitFor()
     assert.equal(await main.locator('iframe').count(), 0)
     await button('B코스').click()
     await main.locator('iframe[src*="/embed/Qv6E3SygE8o?"]').waitFor()
+    assert.equal(await player.count(), 1)
+    assert.equal(scripts, 1)
+    await page.evaluate(() => window.currentCourse.events.onError({ target: {}, data: 153 }))
+    await status.getByText(/영상을 재생할 수 없습니다/).waitFor()
     await page.frameLocator('iframe').locator('body').waitFor({ state: 'attached' })
     assert.equal(await external.getAttribute('href'), 'https://www.youtube.com/watch?v=Qv6E3SygE8o')
     await link(/필기 영상 35개/).click()
@@ -71,6 +127,7 @@ module.exports = async function verifyVideoMenu(page, origin) {
     await question(966).waitFor()
     console.log('PASS home video shortcuts, written quiz, center lookup, isolated course players and navigation')
   } finally {
+    await page.unroute(api, installPlayer)
     await page.unroute(pattern, intercept)
   }
 }
