@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, ChevronDown, MapPin, Play, Search } from 'lucide-react'
+import { ArrowRight, ChevronDown, MapPin, Play, Search } from 'lucide-react'
 import { testCenters } from '@/lib/license-prep'
 import { Reference } from '../reference'
+import { CoursePlayer } from './course-player'
 import g from '../license.module.css'
 import s from './videos.module.css'
 
@@ -49,7 +50,6 @@ export function RoadVideos({ center }: { center?: Center }) {
   }, [center])
   if (!center) return <FindCenter/>
 
-  const title = selected && center.ko + ' 도로주행 ' + selected.letter + '코스'
   return <div className={s.layout}>
     <section className={s.viewer} aria-label="도로주행 코스별 영상">
       <label className={s.select}>
@@ -67,18 +67,8 @@ export function RoadVideos({ center }: { center?: Center }) {
           <Play size={14} fill="currentColor" aria-hidden="true"/>{route.letter}코스
         </button>)}
       </div>
-      {selected && <>
-        <div className={s.row}>
-          <h2 aria-live="polite">{title}</h2>
-          <a href={selected.url} target="_blank" rel="noopener" className={g.inline}>
-            YouTube에서 열기<ArrowUpRight size={16} aria-label="새 창"/>
-          </a>
-        </div>
-        <iframe key={selected.url} title={title} className={s.player}
-          src={'https://www.youtube-nocookie.com/embed/' + new URL(selected.url).searchParams.get('v') + '?autoplay=1&playsinline=1&rel=0'}
-          referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen/>
-        <p>재생이 안 되면 위의 ‘YouTube에서 열기’를 눌러 주세요.</p>
-      </>}
+      {selected && <CoursePlayer key={selected.url} url={selected.url}
+        title={center.ko + ' 도로주행 ' + selected.letter + '코스'}/>}
       <div className={s.advice}>
         <h3>코스에서 먼저 찾을 세 곳</h3>
         <p>제한속도가 바뀌는 지점, 횡단보도, 미리 차로를 정해야 하는 교차로를 살펴보세요.</p>
