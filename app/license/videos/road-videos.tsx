@@ -69,6 +69,7 @@ export function RoadVideos({ center }: { center?: Center }) {
       </div>
       {selected && <CoursePlayer key={selected.url} url={selected.url}
         title={center.ko + ' 도로주행 ' + selected.letter + '코스'}/>}
+      {selected?.note && <p className={s.videoNote} role="note">{selected.note}</p>}
       <div className={s.advice}>
         <h3>코스에서 먼저 찾을 세 곳</h3>
         <p>제한속도가 바뀌는 지점, 횡단보도, 미리 차로를 정해야 하는 교차로를 살펴보세요.</p>

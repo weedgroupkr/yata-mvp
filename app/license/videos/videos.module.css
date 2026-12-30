@@ -60,6 +60,7 @@
   font-size: 14px; font-weight: 700; border: 1px solid #a2c3b9; border-radius: 10px; background: white; color: var(--pine);
 }
 .coursePlayer [data-error=true] + .row button { background: var(--pine); border-color: var(--pine); color: white; }
+.viewer .videoNote { margin-top: 10px; padding: 10px 12px; color: var(--pine); background: var(--mint); border-radius: 10px; }
 .advice { margin-top: 18px; padding: 18px; background: #f5f8f7; border-radius: 13px; }
 .advice h3 { font-size: 17px; }
 .advice p { margin-top: 6px; }

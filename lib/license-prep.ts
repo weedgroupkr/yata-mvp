@@ -30,6 +30,11 @@ const routeIds: Record<number, [string, string, string, string]> = {
   99: ['vxAm4vMQ3Nw', 'af0nXWkrpQk', 'dSDT4qSs87U', 'xymnOe_MNL4'], // 제주
 }
 
+// Keep editing notes tied to the specific upload when a course video changes.
+const videoNotes: Partial<Record<string, string>> = {
+  xTbQEfqOhpU: '공단 원본은 약 9분 39초부터 끝까지 검은 화면입니다. ‘감사합니다’가 나오면 다른 코스를 선택해도 됩니다.',
+}
+
 // KoROAD’s office directory, test center notices (board 9) and route videos (board 27).
 // Board IDs are not in the same order as the directory. Keep the address in Korean for local map searches.
 export const testCenters = [
@@ -66,6 +71,7 @@ export const testCenters = [
   routes: routeIds[center.office].map((key, i) => ({
     letter: 'ABCD'[i],
     url: 'https://www.youtube.com/watch?v=' + key,
+    note: videoNotes[key],
   })),
   offsiteExam: ['강릉', '태백', '문경', '광양', '충주', '춘천'].includes(center.ko),
   notices: 'https://www.koroad.or.kr/main/board/9/board_list.do?bcstIdx1=' + center.region + '&bcstIdx2=' + center.office,
