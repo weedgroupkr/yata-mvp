@@ -48,6 +48,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .scheduleFilter input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 .yataMapCard small, .bookingSummary .helper { color: #606060; font-size: 13px; }
 .yataMapCard, .yataMapMessage, .yataMapSelected { overflow-wrap: anywhere; }
+/* Keep Kakao's tile and marker layers below the address, and its scale and logo clear. */
+.yataKakaoMap { isolation: isolate; }
+.yataMapSelected { top: 12px; bottom: auto; max-width: fit-content; }
 .yataMapMessage button { flex-shrink: 0; }
 .yataMapPrice span { font-size: 12px; }
 .bookingSummary .bookingField input, .bookingSummary .bookingField select { font-size: 16px; }
