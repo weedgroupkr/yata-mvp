@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { termsVersion, privacyVersion } from '@/lib/notices'
-import { authDestination, authNext } from '@/lib/navigation'
+import { authDestination, authNext, isTeachingPath } from '@/lib/navigation'
 import { emailReturn, sitePath } from '@/lib/site-path'
 
 type Role = 'learner' | 'instructor'
@@ -15,7 +15,7 @@ function SignupContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const requested = authNext(searchParams.get('next'))
-  const registering = requested === '/instructor/register'
+  const registering = requested === '/instructor/register' || isTeachingPath(requested)
   const [learnerNext] = useState(registering ? null : requested)
   const role: Role | null = registering ? 'instructor'
     : requested || searchParams.get('role') === 'learner' ? 'learner' : null
@@ -59,7 +59,7 @@ function SignupContent() {
       password,
       options: {
         data: { display_name: displayName.trim(), role, terms_accepted: termsVersion, privacy_read: privacyVersion, ...(role === 'learner' && next ? { post_auth_next: next } : {}) },
-        emailRedirectTo: emailReturn('/auth/callback') + (next ? '?next=' + encodeURIComponent(next) : ''),
+        emailRedirectTo: emailReturn('/auth/callback') + (registering ? '?next=%2Finstructor%2Fregister' : next ? '?next=' + encodeURIComponent(next) : ''),
       },
     })
 

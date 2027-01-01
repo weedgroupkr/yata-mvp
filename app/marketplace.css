@@ -10,7 +10,7 @@
 .siteFooter p{margin:12px 0 0}.siteFooter a{overflow-wrap:anywhere}.siteFooter p:last-child{font-size:12px;color:#777}
 .supportPage .pageTitle p{display:block;line-height:1.7}.supportPage .contentCard{margin-top:20px}.supportPage h2{font-size:21px;margin:0 0 14px;line-height:1.4}
 .supportPage p,.supportPage li{line-height:1.85;font-size:15px;color:#555}.supportPage li+li{margin-top:10px}.supportPage ol{padding-left:22px}
-.supportPage p a,.supportPage li a,.supportLinks a,.bookingGuidance>a,.bookingHelpBar p a{text-decoration:underline;text-underline-offset:3px;color:#ba370b}
+.supportPage p a,.supportPage li a,.supportLinks a:not(.primaryBtn):not(.ghostBtn),.bookingGuidance>a,.bookingHelpBar p a{text-decoration:underline;text-underline-offset:3px;color:#ba370b}
 .supportEmail{display:inline-block;color:#ba370b;font-weight:800;font-size:clamp(18px,4vw,24px);overflow-wrap:anywhere;max-width:100%}
 .supportPage .supportHint{font-size:13px;color:#666}.supportPage .ghostBtn{display:inline-flex;line-height:1.5}.supportLinks{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
 .supportPage #account{scroll-margin-top:92px}

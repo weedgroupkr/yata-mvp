@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { CalendarDays, CheckCircle2, Clock3, MapPin } from 'lucide-react'
 import { AcademyInfo, type Academy } from '@/components/academy-info'
 import { bookingDisclosureVersion } from '@/lib/notices'
-import { useAccount } from '@/components/navigation'
+import { useAccount, useBookingReturn } from '@/components/navigation'
 import { BookingGuidance } from '@/components/booking-guidance'
 import { LocationLink } from '@/components/location-link'
 import { supabase } from '@/lib/supabase'
@@ -26,7 +26,7 @@ function Loading() {
 
 function BookContent() {
   const router = useRouter()
-  const {loggedIn} = useAccount()
+  const { loggedIn, role } = useAccount()
   const [acceptedOffer, setAcceptedOffer] = useState('')
   const sp = useSearchParams()
   const id = sp.get('instructor') || ''
@@ -79,7 +79,10 @@ function BookContent() {
       const desiredTime = sp.get('time') || ''
       const initial = initialSelection(available, desiredDate, desiredTime)
       setDate(initial.lesson_date)
-      setTime(initial.start_time)
+      // A visitor can sign in from the header after choosing a day, before
+      // picking a time. Keep that choice open instead of selecting a slot.
+      const pendingTime = sp.has('draft') && sp.get('time') === ''
+      setTime(pendingTime ? '' : initial.start_time)
       if ((desiredDate || desiredTime) && !initial.start_time) {
         setError('선택했던 일정은 더 이상 예약할 수 없습니다. 날짜와 시간을 다시 선택해주세요.')
       }
@@ -94,7 +97,8 @@ function BookContent() {
       const requested = sp.get('purpose') || ''
       const fields = teacher.specialties?.length ? teacher.specialties : ['운전 연수']
       const matches = matchingSpecialties(fields, requested)
-      if (!requested) setPurpose(fields[0])
+      if (sp.has('draft') && sp.get('purpose') === '') setPurpose('')
+      else if (!requested) setPurpose(fields[0])
       else setPurpose(matches.length === 1 ? matches[0] : '')
       setInstructor(teacher)
       setSlots(available)
@@ -173,6 +177,12 @@ function BookContent() {
     }
   }
 
+  function bookingReturn() {
+    const draft = saveLocation(id, pickup.trim(), searchQuery)
+    return '/book?' + new URLSearchParams({ instructor: id, purpose, date, time, draft })
+  }
+  useBookingReturn(!loggedIn && !loading && instructor?.id === id ? bookingReturn : null)
+
   async function submit() {
     if (!instructor || !terms || change || locked.current || busy || uncertain || !academyReady || !selected || !purpose) return
     if (!pickup.trim()) { setError('시작 장소를 입력해주세요.'); return }
@@ -189,9 +199,7 @@ function BookContent() {
         return
       }
       if (!user) {
-        const draft = saveLocation(id, pickup.trim(), searchQuery)
-        const params = new URLSearchParams({ instructor: id, purpose, date, time, draft })
-        router.push('/login?next=' + encodeURIComponent('/book?' + params.toString()))
+        router.push('/login?next=' + encodeURIComponent(bookingReturn()))
         navigating = true
         return
       }
@@ -245,6 +253,16 @@ function BookContent() {
     }
   }
 
+  if (role === 'instructor') return <main className="container section pageTop narrow">
+    <section className="panel">
+      <h1>교관 계정으로 로그인했습니다</h1>
+      <p>새 연수 예약은 소비자 계정에서만 가능합니다. 교관 등록 전에 신청한 수업은 수강 예약에서 확인할 수 있습니다.</p>
+      <div className="supportLinks">
+        <Link href="/bookings" className="primaryBtn">수강 예약 확인</Link>
+        <Link href="/dashboard/instructor" className="ghostBtn">교관센터</Link>
+      </div>
+    </section>
+  </main>
   if (loading) return <Loading/>
   if (!instructor) return <main className="container section pageTop narrow">
     <div className="panel" role="alert">
@@ -326,6 +344,7 @@ function BookContent() {
       {uncertain && <div role="alert" className="bookingError">
         접수 결과를 확인하지 못했습니다. 중복 요청을 피하려면 <Link className="textLink" href="/bookings">내 예약에서 접수 여부를 확인해주세요.</Link>
       </div>}
+      {!loggedIn && <p className="helper">로그인한 뒤 예약 조건과 정보 제공 동의를 확인해야 요청이 접수됩니다.</p>}
       <button type="button" className="primaryBtn full" onClick={submit}
         disabled={busy || (loggedIn && !agreed) || !!change || !terms || uncertain || !selected || !purpose || !academyReady || !pickup.trim()}>
         <CheckCircle2 size={18}/>{saving ? '예약 가능 여부 최종 확인 중...' : '예약 요청하기'}

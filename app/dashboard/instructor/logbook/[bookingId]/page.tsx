@@ -5,6 +5,7 @@ import { formatMinutes, teachingMinutes, validMinutes } from '@/lib/lesson-minut
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
+import { loginLink } from '@/lib/navigation'
 import { supabase } from '@/lib/supabase'
 
 type Booking = {
@@ -65,8 +66,12 @@ function LessonEditor({ bookingId }: { bookingId: string }) {
           error: userError,
         } = await supabase.auth.getUser()
 
-        if (userError || !user) {
-          setError('로그인이 필요합니다.')
+        if (userError && userError.name !== 'AuthSessionMissingError' && userError.status !== 401) {
+          setError('로그인 상태를 확인할 수 없습니다. 잠시 후 다시 시도해주세요.')
+          return
+        }
+        if (!user) {
+          router.replace(loginLink('/dashboard/instructor/logbook/' + encodeURIComponent(bookingId)))
           return
         }
 
@@ -136,7 +141,7 @@ function LessonEditor({ bookingId }: { bookingId: string }) {
     if (bookingId) {
       loadData()
     }
-  }, [bookingId])
+  }, [bookingId, router])
 
   async function handleSave() {
     if (!booking || !instructor || booking.id !== bookingId || saving || saved) return

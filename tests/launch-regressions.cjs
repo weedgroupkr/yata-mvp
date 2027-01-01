@@ -32,6 +32,29 @@ test('authentication describes the intended screen and only resumes a new bookin
   assert.doesNotMatch(authDestination('/book-other').title, /예약을 계속/)
 })
 
+test('teaching links resume only known screens and drop unrelated parameters', () => {
+  const { instructorDestination, isTeachingPath, loginLink, authDestination } = load('lib/navigation.ts')
+  const home = '/dashboard/instructor'
+  const lesson = home + '/logbook/aaaaaaaa-1111-4444-8888-0123456789ab'
+  for (const page of [home, home + '/profile', lesson]) {
+    assert.equal(isTeachingPath(page), true)
+    assert.equal(instructorDestination(page, true), page)
+    assert.equal(instructorDestination(page, false), '/instructor/register')
+    assert.equal(loginLink(page + '?purpose=PRIVATE&pickup=PRIVATE#PRIVATE'), '/login?next=' + encodeURIComponent(page))
+    assert.match(authDestination(page).title, /교관 가입/)
+  }
+  for (const invalid of [home + '/profile/other', home + '/logbook/PRIVATE', home + '/logbook/x%2Fy']) {
+    assert.equal(isTeachingPath(invalid), false)
+    assert.equal(authNext(invalid), home)
+  }
+  assert.equal(instructorDestination('/profile', true), home + '/profile')
+  assert.equal(instructorDestination('/instructor/register', true), home)
+  assert.equal(loginLink('//example.invalid/'), '/login')
+  const partial = '/book?instructor=i&date=2030-06-17&draft=' + 'a'.repeat(32) + '&time=&purpose='
+  assert.equal(authNext(partial), partial)
+  assert.equal(loginLink('/book?instructor=i&pickup=PRIVATE&code=PRIVATE'), '/login?next=' + encodeURIComponent('/book?instructor=i&location=required'))
+})
+
 test('directory handoff keeps a district but drops a street, landmark, contact or name', () => {
   const { directoryRegion } = load('lib/regions.ts')
   assert.equal(directoryRegion('  성남시   분당구 '), '성남시 분당구')

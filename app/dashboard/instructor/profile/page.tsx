@@ -35,7 +35,7 @@ export default function InstructorProfilePage() {
   const [transmission, setTransmission] = useState('자동')
   const [dualBrake, setDualBrake] = useState(false)
   const [insuranceVerified, setInsuranceVerified] =
-    useState(false)
+    useState<boolean | null>(null)
   const [intro, setIntro] = useState('')
 
   const [specialties, setSpecialties] =
@@ -80,7 +80,7 @@ export default function InstructorProfilePage() {
         } = await supabase.auth.getUser()
 
         if (userError || !user) {
-          router.replace('/login')
+          router.replace('/login?next=%2Fdashboard%2Finstructor%2Fprofile')
           return
         }
 
@@ -108,7 +108,7 @@ export default function InstructorProfilePage() {
         }
 
         if (userProfile.role !== 'instructor') {
-          router.replace('/instructors')
+          router.replace('/instructor')
           return
         }
 
@@ -240,6 +240,10 @@ export default function InstructorProfilePage() {
       )
       return
     }
+    if (vehicleYear && (!/^\d{4}$/.test(vehicleYear) || Number(vehicleYear) < 1990 || Number(vehicleYear) > 2100)) {
+      setMessage('차량 연식은 1990년부터 2100년 사이의 연도로 입력해주세요.')
+      return
+    }
 
     if (specialties.length === 0) {
       setMessage(
@@ -264,7 +268,7 @@ export default function InstructorProfilePage() {
       } = await supabase.auth.getUser()
 
       if (!user) {
-        router.replace('/login')
+        router.replace('/login?next=%2Fdashboard%2Finstructor%2Fprofile')
         return
       }
 
@@ -284,9 +288,20 @@ export default function InstructorProfilePage() {
         return
       }
 
-      setMessage(
-        '교관 프로필이 저장되었습니다. 자격·차량·안전장치 정보를 변경하면 운영자 재확인 후 다시 공개됩니다.'
-      )
+      // Saving can revoke both approvals. Never leave the old badge visible
+      // or report a failed save if only the follow-up read failed.
+      setInsuranceVerified(null)
+      try {
+        const { data: status, error: statusError } = await supabase.from('instructors')
+          .select('insurance_verified,active').eq('id', profile.id).eq('user_id', user.id).single()
+        if (statusError || !status || typeof status.insurance_verified !== 'boolean') throw statusError
+        setInsuranceVerified(status.insurance_verified)
+        const visibility = status.active ? '현재 공개 중입니다.' : '현재 비공개입니다.'
+        const insurance = status.insurance_verified ? '보험 확인이 완료되었습니다.' : '운영자의 보험 확인이 필요합니다.'
+        setMessage(`교관 프로필이 저장되었습니다. ${visibility} ${insurance}`)
+      } catch {
+        setMessage('교관 프로필이 저장되었습니다. 공개와 보험 상태는 확인하지 못했습니다. 새로고침 후 확인해주세요.')
+      }
     } catch (err) {
       console.error(err)
 
@@ -303,7 +318,7 @@ export default function InstructorProfilePage() {
     padding: '14px',
     borderRadius: 10,
     border: '1px solid #ddd',
-    fontSize: 15,
+    fontSize: 16,
   }
 
   if (loading) {
@@ -325,6 +340,8 @@ export default function InstructorProfilePage() {
           </strong>
 
           <p>{error}</p>
+          <button type="button" className="ghostBtn" onClick={() => window.location.reload()}>다시 확인</button>
+          <Link className="textLink" href="/dashboard/instructor">교관센터로 돌아가기</Link>
         </div>
       </main>
     )
@@ -371,9 +388,14 @@ export default function InstructorProfilePage() {
           </button>
         </div>
 
-        <div
+        {message && <p role="status" className="panel" style={{ marginBottom: 14, fontWeight: 700 }}>{message}</p>}
+        <fieldset
+          disabled={saving}
+          onChange={() => setMessage('')}
           className="panel"
           style={{
+            minWidth: 0,
+            margin: 0,
             display: 'grid',
             gap: 30,
           }}
@@ -568,6 +590,8 @@ export default function InstructorProfilePage() {
 
                 <input
                   type="number"
+                  min="1990"
+                  max="2100"
                   value={vehicleYear}
                   onChange={(e) =>
                     setVehicleYear(
@@ -627,7 +651,7 @@ export default function InstructorProfilePage() {
                 교육용 보조브레이크 장착
               </label>
 
-              <label
+              {insuranceVerified === null ? <p role="status">{saving ? '보험 확인 상태를 조회하고 있습니다.' : '현재 보험 확인 상태를 확인할 수 없습니다.'}</p> : <label
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -644,7 +668,7 @@ export default function InstructorProfilePage() {
                 />
 
                 운전연수 관련 보험 확인 (운영자 검토 후 반영)
-              </label>
+              </label>}
             </div>
           </section>
 
@@ -652,6 +676,7 @@ export default function InstructorProfilePage() {
             <h3>교관 소개</h3>
 
             <textarea
+              aria-label="교관 소개"
               value={intro}
               onChange={(e) =>
                 setIntro(
@@ -667,19 +692,7 @@ export default function InstructorProfilePage() {
             />
           </section>
 
-          {message && (
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 10,
-                background: '#f7f7f7',
-                fontWeight: 700,
-              }}
-            >
-              {message}
-            </div>
-          )}
-        </div>
+        </fieldset>
       </div>
     </main>
   )
