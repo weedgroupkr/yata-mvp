@@ -230,7 +230,7 @@ export function BottomNav() {
       {!loggedIn && <NavLink href="/instructor" aria-label="교관으로 활동하기"><GraduationCap size={19}/><span>교관 안내</span></NavLink>}
       {role === 'instructor' ? (
         <NavLink href="/dashboard/instructor"><GraduationCap size={19}/><span>교관센터</span></NavLink>
-      ) : !isAdmin && (
+      ) : (!isAdmin || role === 'learner') && (
         <NavLink href={loggedIn ? "/bookings" : "/login?next=%2Fbookings"}><CalendarDays size={19}/><span>예약</span></NavLink>
       )}
       <NavLink href={loggedIn ? "/logbook" : "/login?next=%2Flogbook"}>

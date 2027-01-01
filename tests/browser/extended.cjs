@@ -863,6 +863,33 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     const { page: admin, state: adminState } = await session('admin')
     await login(admin)
     await admin.waitForURL('**/admin/bookings')
+    // Admin access is independent of the learner profile. Both destinations
+    // must stay available even when the desktop header is hidden.
+    assert.equal(adminState.profile.role, 'learner')
+    const dualMenu = admin.getByRole('navigation', { name: '모바일 메뉴' })
+    const myBookings = dualMenu.getByRole('link', { name: '예약', exact: true })
+    const adminBookings = dualMenu.getByRole('link', { name: '관리자', exact: true })
+    await adminBookings.waitFor()
+    assert.equal(await adminBookings.getAttribute('aria-current'), 'page')
+    assert.equal(await myBookings.getAttribute('href'), '/bookings')
+    await myBookings.click()
+    await admin.waitForURL('**/bookings')
+    await admin.getByRole('heading', { name: '내 수업', exact: true }).waitFor()
+    await admin.reload()
+    await adminBookings.waitFor()
+    assert.equal(await myBookings.getAttribute('aria-current'), 'page')
+    assert.equal(await adminBookings.getAttribute('aria-current'), null)
+    for (const width of [320, 390, 744]) {
+      await admin.setViewportSize({ width, height: 844 })
+      assert.equal(await dualMenu.locator('a').evaluateAll(links => links.every(link =>
+        link.clientWidth >= 44 && link.clientHeight >= 44 && link.scrollWidth <= link.clientWidth + 1 &&
+        link.getBoundingClientRect().right <= window.innerWidth + 1
+      )), true, 'learner and administrator mobile links at ' + width)
+    }
+    await admin.setViewportSize({ width: 390, height: 844 })
+    await adminBookings.click()
+    await admin.waitForURL('**/admin/bookings')
+    console.log('PASS mobile learner reservations remain directly accessible alongside administrator tools')
     await admin.goto(origin+'/admin/overview')
     await admin.getByText('88,000원',{exact:true}).waitFor()
     await admin.getByText('경기 성남시',{exact:true}).waitFor()
