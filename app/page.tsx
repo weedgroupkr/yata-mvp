@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import { sitePath } from '@/lib/site-path'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
@@ -61,7 +62,7 @@ export default function HomePage() {
   return <main className={styles.home}>
     <section className={styles.hero} aria-labelledby="home-title">
       <div className={styles.photo}>
-        <Image src="/driving-lesson.webp" alt="" width={1672} height={941}
+        <Image src={sitePath('/driving-lesson.webp')} alt="" width={1672} height={941}
           sizes="(max-width: 580px) 105vw, (max-width: 1000px) 90vw, 70vw" preload/>
       </div>
       <div className={'container ' + styles.heroContent}>

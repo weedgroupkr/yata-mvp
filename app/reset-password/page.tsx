@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase, isSupabaseConfigured } from '@/lib/supabase'
+import { emailReturn } from '@/lib/site-path'
 
 export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(true)
@@ -69,7 +70,7 @@ export default function ResetPasswordPage() {
     setBusy(true); setError(''); setMessage('')
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: emailReturn('/reset-password'),
       })
       if (error) throw error
       setMessage('가입된 이메일이면 복구 메일이 발송됩니다. 스팸함도 확인하고, 메일의 링크를 이 컴퓨터에서 열어주세요.')

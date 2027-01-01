@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
+import { sitePath } from '@/lib/site-path'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, ChevronDown, Download, MapPin, Printer, Route } from 'lucide-react'
 import { links as english, reviewed } from '@/lib/english-license'
 import { steps, checkedOn } from '@/lib/license'
@@ -112,7 +113,7 @@ export function TestPrep({ lang }: { lang: Language }) {
       <div className={s.head}>
         <h1>{ko ? '운전면허 시험 실전 준비' : 'Driving test preparation'}</h1>
         <div className={s.tools}>
-          <a href={'/study/YATA-driving-test-' + lang + '.pdf'} download>
+          <a href={sitePath('/study/YATA-driving-test-' + lang + '.pdf')} download>
             <Download size={17} aria-hidden="true"/>{ko ? '실전 노트 PDF · 8쪽' : '8-page PDF workbook'}
           </a>
           <button type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true"/>{ko ? '인쇄' : 'Print'}</button>

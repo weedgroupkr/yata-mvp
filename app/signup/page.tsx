@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { termsVersion, privacyVersion } from '@/lib/notices'
 import { authDestination, authNext } from '@/lib/navigation'
+import { emailReturn, sitePath } from '@/lib/site-path'
 
 type Role = 'learner' | 'instructor'
 
@@ -33,7 +34,7 @@ function SignupContent() {
     setMessage('')
     const target = choice === 'instructor' ? '/instructor/register' : learnerNext
     // Keep the header, refresh and sign-in links aligned without clearing form inputs.
-    window.history.replaceState(null, '', target ? '/signup?next=' + encodeURIComponent(target) : '/signup?role=learner')
+    window.history.replaceState(null, '', sitePath(target ? '/signup?next=' + encodeURIComponent(target) : '/signup?role=learner'))
   }
 
   async function handleSignup(event: React.FormEvent) {
@@ -56,7 +57,10 @@ function SignupContent() {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { display_name: displayName.trim(), role, terms_accepted: termsVersion, privacy_read: privacyVersion, ...(role === 'learner' && next ? { post_auth_next: next } : {}) }, emailRedirectTo: `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ''}` },
+      options: {
+        data: { display_name: displayName.trim(), role, terms_accepted: termsVersion, privacy_read: privacyVersion, ...(role === 'learner' && next ? { post_auth_next: next } : {}) },
+        emailRedirectTo: emailReturn('/auth/callback') + (next ? '?next=' + encodeURIComponent(next) : ''),
+      },
     })
 
     if (error) {

@@ -9,7 +9,7 @@ test('both driving test workbooks include eight pages and the matching online gu
     const pdf = fs.readFileSync('public/study/YATA-driving-test-' + lang + '.pdf', 'latin1')
     assert.ok(pdf.startsWith('%PDF-'))
     assert.equal(pdf.match(/\/Type\s*\/Page\b/g)?.length, 8)
-    const guide = 'https://yata-mvp-gules.vercel.app' + (lang === 'en' ? '/en' : '') + '/license/test-prep#'
+    const guide = 'https://www.weedkompass.kr/yata' + (lang === 'en' ? '/en' : '') + '/license/test-prep#'
     for (const stage of ['visit', 'written', 'course', 'permit', 'road']) assert.ok(pdf.includes(guide + stage))
     for (const center of testCenters) {
       for (const route of center.routes) assert.ok(pdf.includes(route.url), center.ko + route.letter)
