@@ -10,7 +10,7 @@ export function sitePath(path: string) {
 // browser preserving any auth fragment. Never read or copy tokens here.
 export function emailReturn(path: '/auth/callback' | '/reset-password') {
   const origin = window.location.origin
-  if (origin === 'https://www.weedkompass.kr' || origin === 'https://yata-mvp-gules.vercel.app') {
+  if (origin === 'https://www.weedgroupkr.com' || origin === 'https://www.weedkompass.kr' || origin === 'https://yata-mvp-gules.vercel.app') {
     return 'https://yata-mvp-gules.vercel.app' + path
   }
   return origin + sitePath(path)
