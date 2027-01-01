@@ -24,6 +24,13 @@ module.exports = async function verifyVideoMenu(page, origin) {
           window.currentCourse = this
         }
         getCurrentTime() { return this.time || 0 }
+        getPlaybackRate() { return this.speed || 1 }
+        setPlaybackRate(speed) { this.speed = speed }
+        loadVideoById(videoId, startSeconds) {
+          this.loads = [...(this.loads || []), { videoId, startSeconds }]
+          this.speed = 1
+          this.time = startSeconds
+        }
         destroy() { this.destroyed = true }
       } }
       window.onYouTubeIframeAPIReady()
@@ -82,11 +89,28 @@ module.exports = async function verifyVideoMenu(page, origin) {
     await page.evaluate(() => {
       const target = window.currentCourse
       target.time = 43.78
+      target.speed = 1.5
       target.events.onStateChange({ data: 1 })
+    })
+    await player.scrollIntoViewIfNeeded()
+    await page.evaluate(() => {
+      const target = window.currentCourse
+      target.events.onError({ target, data: 5 })
+      target.events.onStateChange({ data: -1 })
+    })
+    await status.getByText(/자동으로/).waitFor()
+    await page.waitForFunction(() => window.currentCourse.loads?.length === 1)
+    assert.deepEqual(await page.evaluate(() => window.currentCourse.loads), [{ videoId: 'bGMZORw4WJo', startSeconds: 43 }])
+    await page.evaluate(() => window.currentCourse.events.onStateChange({ data: 1 }))
+    assert.equal(await page.evaluate(() => window.currentCourse.speed), 1.5)
+    await page.evaluate(() => {
+      const target = window.currentCourse
+      target.time = 0
       target.events.onError({ target, data: 5 })
       target.events.onStateChange({ data: -1 })
     })
     await button('0:43부터 다시 시도').waitFor()
+    assert.equal(await page.evaluate(() => window.currentCourse.loads.length), 1)
     assert.equal(await link(/YouTube에서 이어 보기/).getAttribute('href'), 'https://www.youtube.com/watch?v=bGMZORw4WJo&t=43s')
     await page.waitForFunction(() => {
       const fallback = document.querySelector('main a[href*="&t=43s"]')
@@ -130,6 +154,29 @@ module.exports = async function verifyVideoMenu(page, origin) {
     await button('B코스').click()
     await main.locator('iframe[src*="/embed/8VK7ZmnWmwo?"]').waitFor()
     assert.equal(await ending.count(), 0)
+    await page.waitForFunction(() => window.currentCourse && !window.currentCourse.destroyed)
+    await page.evaluate(() => {
+      const target = window.currentCourse
+      target.time = 18
+      target.events.onStateChange({ data: 1 })
+      target.events.onStateChange({ data: 2 })
+      target.time = 0
+      target.events.onError({ target, data: 5 })
+    })
+    await button('0:18부터 다시 시도').waitFor()
+    assert.equal(await page.evaluate(() => window.currentCourse.loads), undefined)
+    // A course change must cancel a recovery before it can start the old video.
+    await button('A코스').evaluate(other => {
+      const target = window.currentCourse
+      target.time = 28
+      target.events.onStateChange({ data: 1 })
+      target.events.onError({ target, data: 5 })
+      other.click()
+    })
+    await page.waitForFunction(() => window.previousCourse?.time === 28 && window.previousCourse.destroyed)
+    await ending.waitFor()
+    assert.equal(await page.evaluate(() => window.previousCourse.loads), undefined)
+    assert.equal(await player.count(), 1)
     await page.goto(origin + '/')
     await home.getByRole('link', { name: /도로주행 영상/ }).click()
     await search.waitFor()
