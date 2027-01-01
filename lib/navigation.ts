@@ -15,6 +15,10 @@ export function authNext(value: unknown): string | null {
   const safe = safeNext(value)
   if (!safe) return null
   const url = new URL(safe, 'https://yata.invalid')
+  if (url.pathname === '/instructor/register' || url.pathname === '/profile') return url.pathname
+  if (url.pathname.startsWith('/dashboard/instructor')) {
+    return isTeachingPath(url.pathname) ? url.pathname : '/dashboard/instructor'
+  }
   const params = new URLSearchParams()
   const allowed = url.pathname === '/book'
     ? ['instructor', 'purpose', 'date', 'time', 'draft']
@@ -22,6 +26,11 @@ export function authNext(value: unknown): string | null {
   for (const key of allowed) {
     const item = url.searchParams.get(key)
     if (item && (key !== 'draft' || /^[0-9a-f]{32}$/.test(item))) params.set(key, item)
+  }
+  if (url.pathname === '/book' && params.has('draft')) {
+    for (const key of ['time', 'purpose']) {
+      if (url.searchParams.get(key) === '') params.set(key, '')
+    }
   }
   if (url.pathname === '/book' && url.searchParams.has('pickup') && !params.has('draft')) {
     params.set('location', 'required')
@@ -34,9 +43,38 @@ export function isUpdatesNext(next: string | null) {
   return next === '/updates' || !!next?.startsWith('/updates?')
 }
 
+export function isTeachingPath(path: string | null) {
+  return path === '/dashboard/instructor' || path === '/dashboard/instructor/profile' ||
+    /^\/dashboard\/instructor\/logbook\/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(path ?? '')
+}
+
+// Only resume a teaching screen for a registered instructor. The screen
+// still checks ownership of the requested lesson before displaying it.
+export function instructorDestination(next: string | null, registered: boolean) {
+  if (!registered) return '/instructor/register'
+  if (next === '/profile') return '/dashboard/instructor/profile'
+  if (next && (isTeachingPath(next) || next.startsWith('/book?'))) return next
+  return '/dashboard/instructor'
+}
+
+export function loginLink(next: string | null) {
+  const target = authNext(next)
+  return target ? '/login?next=' + encodeURIComponent(target) : '/login'
+}
+
 // Keep the purpose of each return path consistent across login, signup and confirmation.
 export function authDestination(next: string | null) {
   const path = next?.split('?')[0]
+  if (isTeachingPath(next)) {
+    const screen = path === '/dashboard/instructor/profile' ? '교관 프로필 수정'
+      : path === '/dashboard/instructor' ? '교관센터' : '수업 기록 작성'
+    return {
+      login: `${screen} 화면으로 돌아가려면 교관 계정으로 로그인해주세요.`,
+      title: '교관 가입을 시작합니다',
+      description: '가입 후 교관 정보를 등록해주세요. 이미 등록한 교관은 기존 계정으로 로그인해주세요.',
+      confirmation: '이메일 인증 후 로그인하면 교관 등록으로 이동합니다.',
+    }
+  }
   switch (path) {
     case '/book':
       return {
@@ -73,8 +111,8 @@ export function authDestination(next: string | null) {
   }
   return {
     login: path?.startsWith('/admin/') ? '관리자 계정으로 로그인해주세요.' : '예약, 연수 기록, 교관 활동을 한 곳에서 관리하세요.',
-    title: '야 타 시작하기',
-    description: '먼저 어떤 방식으로 야 타를 이용할지 선택해주세요.',
+    title: '야타 시작하기',
+    description: '먼저 어떤 방식으로 야타를 이용할지 선택해주세요.',
     confirmation: '이메일 인증 후 로그인해주세요.',
   }
 }

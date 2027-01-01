@@ -118,8 +118,8 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     })
     return { page, state }
   }
-  async function login(page) {
-    await page.goto(origin + '/login')
+  async function login(page, next = '') {
+    await page.goto(origin + '/login' + (next ? '?next=' + encodeURIComponent(next) : ''))
     await page.getByLabel('이메일', { exact: true }).fill('fixture@example.invalid')
     await page.getByLabel('비밀번호', { exact: true }).fill('fixture-password-long')
     await page.getByRole('button', { name: '로그인', exact: true }).click()
@@ -145,9 +145,21 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(study.state.calls.filter(c => c.method !== 'GET').length, 0)
     await study.page.context().close()
     const { page: guest, state: guestState } = await session()
-    for (const path of ['/bookings', '/logbook', '/dashboard/instructor', '/admin/bookings', '/admin/instructors', '/admin/academies']) {
+    async function checkPrimaryLink(link) {
+      const style = await link.evaluate(node => {
+        const css = getComputedStyle(node)
+        return [css.color, css.backgroundColor, css.textDecorationLine]
+      })
+      assert.equal(style[0], 'rgb(255, 255, 255)')
+      assert.notEqual(style[1], style[0])
+      assert.equal(style[2], 'none')
+    }
+    const teachingProfile = '/dashboard/instructor/profile'
+    const teachingLesson = '/dashboard/instructor/logbook/aaaaaaaa-1111-4444-8888-0123456789ab'
+    for (const path of ['/profile', '/bookings', '/logbook', '/dashboard/instructor', teachingProfile, teachingLesson, '/admin/bookings', '/admin/instructors', '/admin/academies']) {
       await guest.goto(origin + path)
       await guest.waitForURL('**/login*')
+      if (!path.startsWith('/admin/')) assert.equal(new URL(guest.url()).searchParams.get('next'), path)
     }
     for (const path of ['/support', '/partners', '/terms', '/privacy', '/instructor', '/signup', '/login', '/reset-password']) {
       const response = await guest.goto(origin + path)
@@ -163,8 +175,15 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     guestState.hasInstructor = true
     console.log('PASS public pages, mobile width, missing instructor/booking parameters and anonymous route guards')
 
+    await guest.goto(origin + '/instructor')
+    await guest.locator('header a[href="/signup?next=%2Finstructor%2Fregister"]').waitFor({state:'attached'})
+    assert.equal(await guest.locator('header .mobileLogin').getAttribute('href'), '/login?next=%2Finstructor%2Fregister')
+    await guest.goto(origin + '/signup?next=' + encodeURIComponent(teachingProfile))
+    await guest.getByRole('button', { name: '교관으로 가입하기' }).waitFor()
+    assert.equal(await guest.locator('main .authFoot a').getAttribute('href'), '/login?next=' + encodeURIComponent(teachingProfile))
     await guest.goto(origin + '/instructor/register')
     await guest.getByRole('link', { name: '로그인하고 등록하기' }).waitFor()
+    await checkPrimaryLink(guest.getByRole('link', { name: '로그인하고 등록하기' }))
     assert.equal(await guest.locator('main input').count(), 0)
     await guest.getByRole('link', { name: '교관 회원가입' }).click()
     await guest.getByRole('button', { name: '교관으로 가입하기' }).waitFor()
@@ -190,6 +209,7 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     console.log('PASS signup switches return paths with role and authentication distinguishes records from reservations')
     await guest.goto(origin + '/partners')
     const partnerMail = new URL(await guest.getByRole('link', { name: '제휴 문의 메일 작성하기' }).getAttribute('href'))
+    await checkPrimaryLink(guest.getByRole('link', { name: '제휴 문의 메일 작성하기' }))
     assert.equal(partnerMail.pathname, 'admin@weedgroupkr.com')
     assert.match(partnerMail.searchParams.get('subject'), /학원 제휴/)
     const beforePilot = guestState.calls.length
@@ -486,6 +506,32 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     guestState.instructor.specialties = instructor.specialties
     console.log('PASS selected lesson first, exact and unique matches, explicit choice after ambiguous or withdrawn offerings')
 
+    const previousSlots = guestState.slots
+    guestState.slots = [...previousSlots, ...['11:00','16:00'].map(start_time=>({instructor_id:instructor.id,lesson_date:'2030-06-17',start_time}))]
+    for (const [width,selector,destination] of [[390,'header .mobileLogin','/login'],[390,'.bottomNav a:last-child','/login'],[1366,'header .primarySmall','/signup']]) {
+      await guest.setViewportSize({width,height:844})
+      await guest.goto(origin + '/book?instructor=' + instructor.id)
+      await guest.getByLabel('가능 날짜',{exact:true}).selectOption('2030-06-17')
+      const chosenTime = destination === '/login' ? '16:00' : ''
+      if (chosenTime) await guest.getByLabel('가능 시간',{exact:true}).selectOption(chosenTime)
+      await guest.getByLabel('시작 장소',{exact:true}).fill('PRIVATE-MEETING-POINT')
+      await guest.locator(selector).click()
+      await guest.waitForURL(url=>url.pathname===destination)
+      const target = new URL(new URL(guest.url()).searchParams.get('next'),origin)
+      assert.equal(target.pathname,'/book')
+      assert.equal(target.searchParams.get('instructor'),instructor.id)
+      assert.equal(target.searchParams.get('date'),'2030-06-17')
+      assert.equal(target.searchParams.get('time'),chosenTime)
+      assert.match(target.searchParams.get('draft'),/^[a-f0-9]{32}$/)
+      assert.ok(!guest.url().includes('PRIVATE'))
+      await guest.goto(target.href)
+      assert.equal(await guest.getByLabel('시작 장소',{exact:true}).inputValue(),'PRIVATE-MEETING-POINT')
+      assert.equal(await guest.getByLabel('가능 시간',{exact:true}).inputValue(),chosenTime)
+    }
+    await guest.setViewportSize({width:390,height:844})
+    guestState.slots = previousSlots
+    console.log('PASS guest booking survives header login, mobile MY and signup without exposing the pickup')
+
     const second = { ...instructor, id: '55555555-5555-4555-8555-555555555551', base_price_2h: 70000, name: '추가 교관' }
     guestState.directory = [guestState.instructor, second]
     await guest.goto(origin + '/instructors')
@@ -628,8 +674,9 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(signup.payload.data.post_auth_next, cleanNext)
     assert.ok(!JSON.stringify(signup.payload).includes('pickup'))
     assert.equal(await guest.locator('main').getByRole('link', { name: '로그인', exact: true }).getAttribute('href'), '/login?next=' + encodeURIComponent(cleanNext))
-    await guest.goto(origin + '/auth/callback?code=invalid-code')
+    await guest.goto(origin + '/auth/callback?code=invalid-code&next=' + encodeURIComponent(next))
     await guest.getByRole('heading', { name: '인증 확인이 필요합니다' }).waitFor()
+    assert.equal(await guest.locator('main a').getAttribute('href'), '/login?next=' + encodeURIComponent(cleanNext))
     console.log('PASS signup consent, email limit and retry, reservation continuation, invalid callback')
 
     await guest.goto(origin + '/reset-password#error=access_denied&error_code=otp_expired')
@@ -658,8 +705,11 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     await guest.getByText('입력 내용은 유지됩니다.', { exact: false }).waitFor()
     assert.equal(await guest.getByLabel('이름', { exact: true }).inputValue(), '수정한 사용자')
     guestState.fail = ''
-    await guest.getByRole('button', { name: '저장', exact: true }).click()
+    await guest.setViewportSize({width:320,height:844})
+    assert.equal(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    await guest.getByLabel('이름', { exact: true }).press('Enter')
     await guest.getByText('프로필이 저장되었습니다.', { exact: true }).waitFor()
+    await guest.setViewportSize({width:390,height:844})
     await guest.reload()
     await guest.getByRole('heading', { name: '수정한 사용자' }).waitFor()
     await guest.goto(origin + '/admin/instructors')
@@ -714,11 +764,12 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
 
     const { page: teacher, state: teacherState } = await session('instructor')
     teacherState.hasInstructor = false
-    await login(teacher)
+    await login(teacher, teachingProfile)
     await teacher.waitForURL('**/instructor/register')
     await teacher.getByText(/계정 유형이 교관으로 변경되어 새 수업을 수강생으로 예약할 수 없습니다/).waitFor()
     await teacher.getByRole('button', { name: '교관 등록하기' }).click()
     await teacher.getByText('교관 이름을 입력해주세요.', { exact: true }).waitFor()
+    assert.equal(await teacher.getByLabel('이름',{exact:true}).evaluate(input=>input===document.activeElement && input.getAttribute('aria-invalid')==='true'),true)
     await teacher.getByLabel('이름', { exact: true }).fill('신규 교관')
     await teacher.getByLabel('활동지역', { exact: true }).fill('서울 강남구')
     await teacher.getByLabel('교육차량', { exact: true }).fill('테스트 차량')
@@ -730,6 +781,19 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     teacherState.fail = ''
     await teacher.getByRole('button', { name: '교관 등록하기' }).click()
     await teacher.waitForURL('**/dashboard/instructor')
+    await teacher.goto(origin + '/instructor/register')
+    await teacher.getByRole('heading',{name:'이미 교관으로 등록되어 있습니다'}).waitFor()
+    await checkPrimaryLink(teacher.getByRole('link',{name:'교관센터로 이동'}))
+    assert.equal(await teacher.locator('main form').count(),0)
+    await teacher.goto(origin + '/auth/callback?next=' + encodeURIComponent(teachingProfile))
+    await teacher.waitForURL('**' + teachingProfile)
+    await teacher.goto(origin + '/book?instructor=' + instructor.id)
+    await teacher.getByRole('heading',{name:'교관 계정으로 로그인했습니다'}).waitFor()
+    await checkPrimaryLink(teacher.getByRole('link',{name:'수강 예약 확인'}))
+    assert.equal(await teacher.getByRole('button',{name:'예약 요청하기'}).count(),0)
+    await teacher.getByRole('link',{name:'교관센터',exact:true}).and(teacher.locator('main a')).click()
+    await teacher.waitForURL('**/dashboard/instructor')
+    console.log('PASS instructor signup, return to editing, duplicate registration advice and learner-only booking')
     const readiness = teacher.getByRole('region', { name: '연수 예약 준비' })
     await readiness.getByText('앞으로 등록된 연수 시간이 없습니다.').waitFor()
     assert.equal(await readiness.getByRole('link', { name: '수업 시간 등록하기' }).getAttribute('href'), '#instructor-availability')

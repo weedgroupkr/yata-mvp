@@ -578,6 +578,22 @@ async function screenshot(page, name) {
   await teacher.reload()
   await teacher.getByRole('button', { name: '경기도 성남시 분당구 백현동 삭제', exact: true }).waitFor()
   await screenshot(teacher, '07-instructor-region-picker-mobile')
+  const verified = teacher.getByLabel('운전연수 관련 보험 확인 (운영자 검토 후 반영)')
+  assert.equal(await verified.isChecked(), true)
+  // Model the approval reset returned by the database after a vehicle edit.
+  const approvedProfile = { ...instructor }
+  await teacher.getByLabel('차량', { exact: true }).fill('교체 차량')
+  Object.assign(instructor, { insurance_verified: false, active: false })
+  await teacher.getByRole('button', { name: '변경사항 저장' }).click()
+  await teacher.getByRole('status').filter({ hasText: '운영자의 보험 확인이 필요합니다.' }).waitFor()
+  assert.equal(await verified.isChecked(), false)
+  failMap = true
+  await teacher.getByRole('button', { name: '변경사항 저장' }).click()
+  await teacher.getByRole('status').filter({ hasText: '공개와 보험 상태는 확인하지 못했습니다.' }).waitFor()
+  assert.equal(await verified.count(), 0)
+  failMap = false
+  Object.assign(instructor, approvedProfile)
+  console.log('PASS approval status refresh after saving, with a distinct unavailable state on read failure')
   await learner.goto(origin + '/map?q=' + encodeURIComponent('판교역'))
   await learner.locator('.yataMapSelected').waitFor()
   await learner.locator('.yataMapCard').filter({ hasText: '테스트 교관' }).waitFor()

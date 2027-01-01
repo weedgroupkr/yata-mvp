@@ -2,12 +2,12 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { authNext } from '@/lib/navigation'
 import { sitePath } from '@/lib/site-path'
 import type { ComponentProps, ReactNode } from 'react'
 import { Bell, BookOpen, CalendarDays, Gauge, GraduationCap, Home, Search, UserRound } from 'lucide-react'
-import { Suspense, createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { Suspense, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { clearLocations } from '@/lib/location-draft'
 import { supabase } from '@/lib/supabase'
 
@@ -56,6 +56,18 @@ function createAccountStore() {
 }
 
 const Account = createContext<ReturnType<typeof createAccountStore> | null>(null)
+type BookingReturn = () => string
+const BookingNavigation = createContext<React.RefObject<BookingReturn | null> | null>(null)
+
+// Save a pickup only when the visitor actually opens login or signup in this tab.
+export function useBookingReturn(prepare: BookingReturn | null) {
+  const current = useContext(BookingNavigation)
+  useEffect(() => {
+    if (!current || !prepare) return
+    current.current = prepare
+    return () => { if (current.current === prepare) current.current = null }
+  }, [current, prepare])
+}
 
 export function useAccount() {
   const store = useContext(Account)
@@ -67,6 +79,7 @@ export function useAccount() {
 
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [store] = useState(createAccountStore)
+  const booking = useRef<BookingReturn | null>(null)
   useEffect(() => {
     let mounted = true
     let generation = 0
@@ -119,24 +132,35 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       listener.subscription.unsubscribe()
     }
   }, [store])
-  return <Account.Provider value={store}>{children}</Account.Provider>
+  return <Account.Provider value={store}><BookingNavigation.Provider value={booking}>{children}</BookingNavigation.Provider></Account.Provider>
 }
 
 function GuestLinks({ next, mobile = false }: { next?: string | null; mobile?: boolean }) {
+  const booking = useContext(BookingNavigation)
+  const router = useRouter()
+  function resume(path: '/login' | '/signup'): ComponentProps<typeof Link>['onNavigate'] {
+    if (!next?.startsWith('/book?')) return
+    return event => {
+      const target = authNext(booking?.current?.())
+      if (!target) return
+      event.preventDefault()
+      router.push(path + '?next=' + encodeURIComponent(target))
+    }
+  }
   const suffix = next ? '?next=' + encodeURIComponent(next) : ''
-  if (mobile) return <NavLink href={'/login' + suffix}><UserRound size={19}/><span>MY</span></NavLink>
+  if (mobile) return <NavLink href={'/login' + suffix} onNavigate={resume('/login')}><UserRound size={19}/><span>MY</span></NavLink>
   return <>
-    <Link prefetch={false} className="ghostBtn mobileLogin" href={'/login' + suffix}>로그인</Link>
-    <Link prefetch={false} className="primarySmall" href={'/signup' + suffix}>시작하기</Link>
+    <Link prefetch={false} className="ghostBtn mobileLogin" href={'/login' + suffix} onNavigate={resume('/login')}>로그인</Link>
+    <Link prefetch={false} className="primarySmall" href={'/signup' + suffix} onNavigate={resume('/signup')}>시작하기</Link>
   </>
 }
 
 function ContextualLinks({ mobile = false }: { mobile?: boolean }) {
   const path = usePathname()
   const params = useSearchParams()
-  const next = path === '/updates' ? authNext('/updates?' + params.toString())
-    : path === '/instructor/register' ? path
-      : path === '/login' || path === '/signup' ? authNext(params.get('next')) : null
+  const next = path === '/updates' || (path === '/book' && params.get('instructor')) ? authNext(path + '?' + params.toString())
+    : path === '/instructor' || path === '/instructor/register' ? '/instructor/register'
+      : path === '/login' || path === '/signup' || path === '/auth/callback' ? authNext(params.get('next')) : null
   return <GuestLinks next={next} mobile={mobile}/>
 }
 

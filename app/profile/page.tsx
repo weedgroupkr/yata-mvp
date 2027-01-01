@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { sitePath } from '@/lib/site-path'
@@ -15,6 +16,7 @@ type ProfileData = {
 }
 
 export default function Profile() {
+  const router = useRouter()
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -25,15 +27,15 @@ export default function Profile() {
   const [phone, setPhone] = useState('')
   const [homeArea, setHomeArea] = useState('')
 
-  const loadProfile = async () => {
+  const loadProfile = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
     const { data: { user }, error: userError } = await supabase.auth.getUser()
 
-    if (userError || !user) {
-      setError('로그인이 필요합니다.')
-      setLoading(false)
+    if (userError && userError.name !== 'AuthSessionMissingError' && userError.status !== 401) throw userError
+    if (!user) {
+      router.replace('/login?next=%2Fprofile')
       return
     }
 
@@ -62,9 +64,9 @@ export default function Profile() {
     setHomeArea(p.home_area || '')
     } catch { setError('프로필을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해주세요.') }
     finally { setLoading(false) }
-  }
+  }, [router])
 
-  useEffect(() => { loadProfile() }, [])
+  useEffect(() => { void loadProfile() }, [loadProfile])
 
   const handleSave = async () => {
     if (!profile || saving) return
@@ -96,7 +98,7 @@ export default function Profile() {
   }
 
   const handleCancel = () => {
-    if (!profile) return
+    if (!profile || saving) return
     setDisplayName(profile.display_name || '')
     setPhone(profile.phone || '')
     setHomeArea(profile.home_area || '')
@@ -121,26 +123,26 @@ export default function Profile() {
 
   return (
     <main className="container section">
-      <div className="pageHead">
+      <div className="pageHead" style={{ flexWrap: 'wrap', gap: 12 }}>
         <div><span>MY YA TA</span><h1>내 프로필</h1></div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {!editing ? (
             <button className="ghostBtn" onClick={() => { setEditing(true); setMessage('') }}>수정</button>
           ) : (
             <>
-              <button className="ghostBtn" onClick={handleCancel}>취소</button>
-              <button className="primaryBtn" onClick={handleSave} disabled={saving}>{saving ? '저장 중...' : '저장'}</button>
+              <button className="ghostBtn" onClick={handleCancel} disabled={saving}>취소</button>
+              <button type="submit" form="profile-editor" className="primaryBtn" disabled={saving}>{saving ? '저장 중...' : '저장'}</button>
             </>
           )}
-          <button className="ghostBtn" onClick={handleLogout}>로그아웃</button>
+          <button className="ghostBtn" onClick={handleLogout} disabled={saving}>로그아웃</button>
         </div>
       </div>
 
       <div className="profileGrid">
-        <section className="panel">
+        <section className="panel" style={{ minWidth: 0 }}>
           <div className="profileHero">
             <div className="avatarBig">{initial}</div>
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: 1, minWidth: 0, width: '100%', overflowWrap: 'anywhere' }}>
               {!editing ? (
                 <>
                   <h2>{profile.display_name}</h2>
@@ -148,17 +150,18 @@ export default function Profile() {
                   {profile.phone && <p style={{ marginTop: 6 }}>{profile.phone}</p>}
                 </>
               ) : (
-                <div style={{ display: 'grid', gap: 14, width: '100%', maxWidth: 480 }}>
-                  <label><div style={{ fontWeight: 700, marginBottom: 6 }}>이름</div><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="이름" style={{ width: '100%', padding: '12px 14px', borderRadius: 10, border: '1px solid #ddd', fontSize: 15 }} /></label>
-                  <label><div style={{ fontWeight: 700, marginBottom: 6 }}>전화번호</div><input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-1234-5678" style={{ width: '100%', padding: '12px 14px', borderRadius: 10, border: '1px solid #ddd', fontSize: 15 }} /></label>
-                  <label><div style={{ fontWeight: 700, marginBottom: 6 }}>지역</div><input type="text" value={homeArea} onChange={(e) => setHomeArea(e.target.value)} placeholder="예: 서울 강남구" style={{ width: '100%', padding: '12px 14px', borderRadius: 10, border: '1px solid #ddd', fontSize: 15 }} /></label>
-                </div>
+                <form id="profile-editor" onSubmit={event => { event.preventDefault(); void handleSave() }}
+                  style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14, width: '100%', maxWidth: 480 }}>
+                  <label><div style={{ fontWeight: 700, marginBottom: 6 }}>이름</div><input type="text" autoComplete="name" disabled={saving} value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="이름" style={inputStyle} /></label>
+                  <label><div style={{ fontWeight: 700, marginBottom: 6 }}>전화번호</div><input type="tel" autoComplete="tel" disabled={saving} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-1234-5678" style={inputStyle} /></label>
+                  <label><div style={{ fontWeight: 700, marginBottom: 6 }}>지역</div><input type="text" disabled={saving} value={homeArea} onChange={(e) => setHomeArea(e.target.value)} placeholder="예: 서울 강남구" style={inputStyle} /></label>
+                </form>
               )}
             </div>
           </div>
 
           <p><Link href="/logbook">내 연수 시간과 숙련도 확인 →</Link></p>
-          {message && <p style={{ marginTop: 18, fontWeight: 700 }}>{message}</p>}
+          {message && <p role="status" style={{ marginTop: 18, fontWeight: 700 }}>{message}</p>}
         </section>
 
         <section className="panel">
@@ -173,3 +176,5 @@ export default function Profile() {
     </main>
   )
 }
+
+const inputStyle = { width: '100%', padding: '12px 14px', borderRadius: 10, border: '1px solid #ddd', fontSize: 16 }

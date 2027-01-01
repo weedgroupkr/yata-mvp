@@ -4,16 +4,19 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { authNext, isSharedNext } from '@/lib/navigation'
+import { authNext, instructorDestination, isSharedNext, isTeachingPath, loginLink } from '@/lib/navigation'
 
 
 export default function AuthCallbackPage() {
   const router = useRouter()
   const [error, setError] = useState('')
+  const [retryHref, setRetryHref] = useState('/login')
 
   useEffect(() => {
     let active = true
     const sp = new URLSearchParams(window.location.search)
+    const queryNext = authNext(sp.get('next'))
+    setRetryHref(loginLink(queryNext))
     async function finish() {
       const code = sp.get('code')
       if (code) {
@@ -30,7 +33,6 @@ export default function AuthCallbackPage() {
         return
       }
       const metaNext = authNext(data.session.user.user_metadata?.post_auth_next ?? null)
-      const queryNext = authNext(sp.get('next'))
       const [{ data: profile, error: profileError }, { data: isAdmin, error: adminError }] = await Promise.all([
         supabase.from('profiles').select('role').eq('id', data.session.user.id).maybeSingle(),
         supabase.rpc('is_admin'),
@@ -38,11 +40,11 @@ export default function AuthCallbackPage() {
       if (profileError || adminError || !profile) throw profileError || adminError || new Error('PROFILE_REQUIRED')
       let destination = queryNext ?? metaNext ?? '/map'
       if (isAdmin) destination = queryNext ?? '/admin/bookings'
-      else if (profile.role === 'instructor' && !isSharedNext(queryNext)) {
+      else if (profile.role === 'instructor' && !isSharedNext(destination)) {
         const { data: instructor, error: instructorError } = await supabase.from('instructors').select('id').eq('user_id', data.session.user.id).maybeSingle()
         if (instructorError) throw instructorError
-        destination = instructor ? '/dashboard/instructor' : '/instructor/register'
-      }
+        destination = instructorDestination(destination, !!instructor)
+      } else if (profile.role !== 'instructor' && isTeachingPath(destination)) destination = '/instructor'
       if (!active) return
       router.replace(destination)
     }
@@ -50,6 +52,6 @@ export default function AuthCallbackPage() {
     return () => { active = false }
   }, [router])
 
-  if (error) return <main className="authShell"><section className="authCard"><h1>인증 확인이 필요합니다</h1><p>{error}</p><Link href="/login" className="primaryBtn full">로그인으로 이동</Link></section></main>
-  return <main className="authShell"><section className="authCard"><h1>이메일 인증 확인 중</h1><p>선택한 예약 화면으로 안전하게 돌아가고 있습니다.</p></section></main>
+  if (error) return <main className="authShell"><section className="authCard"><h1>인증 확인이 필요합니다</h1><p role="alert">{error}</p><Link href={retryHref} className="primaryBtn full">로그인으로 이동</Link></section></main>
+  return <main className="authShell"><section className="authCard"><h1>이메일 인증 확인 중</h1><p>계정 정보를 확인하고 있습니다.</p></section></main>
 }
