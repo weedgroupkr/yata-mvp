@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import { sitePath } from '@/lib/site-path'
 
 type ProfileData = {
   id: string
@@ -110,7 +109,6 @@ export default function Profile() {
     try {
       const { error } = await supabase.auth.signOut()
       if (error) throw error
-      window.location.href = sitePath('/login')
     } catch { setMessage('로그아웃하지 못했습니다. 연결을 확인한 뒤 다시 시도해주세요.') }
   }
 

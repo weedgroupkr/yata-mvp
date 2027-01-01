@@ -762,6 +762,24 @@ module.exports = async function extended({ browser, origin, apiOrigin, kakaoFixt
     assert.equal(guestState.calls.filter(c => c.name === 'user' && c.method === 'PUT').length, 1)
     console.log('PASS password confirmation validation and isolated password-update/logout contract')
 
+    const { page: signingOut, state: signOutState } = await session()
+    for (const source of ['main','header']) {
+      await login(signingOut, '/profile')
+      await signingOut.getByRole('heading', {name:'내 프로필'}).waitFor()
+      await signingOut.locator('header .logoutBtn').waitFor()
+      const navigations = []
+      const track = req => { if (req.isNavigationRequest()) navigations.push(new URL(req.url()).pathname) }
+      signingOut.on('request', track)
+      await signingOut.locator(source).getByRole('button',{name:'로그아웃',exact:true}).click()
+      await signingOut.waitForURL(origin + '/')
+      await signingOut.locator('header .mobileLogin').waitFor({state:'attached'})
+      signingOut.off('request',track)
+      assert.deepEqual(navigations, ['/'])
+    }
+    assert.equal(signOutState.calls.filter(c=>c.name==='logout').length,2)
+    await signingOut.context().close()
+    console.log('PASS sign-out from profile and header returns home exactly once')
+
     const { page: teacher, state: teacherState } = await session('instructor')
     teacherState.hasInstructor = false
     await login(teacher, teachingProfile)

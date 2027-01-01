@@ -175,7 +175,9 @@ export function Header() {
     try {
       const { error } = await supabase.auth.signOut()
       if (error) throw error
-      window.location.href = sitePath('/')
+      // AccountProvider already replaces the page on sign-out, except when
+      // keeping the password recovery result on screen.
+      if (window.location.pathname === sitePath('/reset-password')) window.location.replace(sitePath('/'))
     } catch { setLogoutError('로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해주세요.') }
     finally { setLoggingOut(false) }
   }
