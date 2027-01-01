@@ -2,7 +2,7 @@
 // No real accounts, external players or form submissions are required.
 const assert = require('node:assert/strict')
 const { chromium, webkit } = require('playwright')
-const host = process.env.YATA_MOUNT_LIVE === '1' ? 'https://www.weedkompass.kr' : 'http://127.0.0.1:3041'
+const host = process.env.YATA_MOUNT_LIVE === '1' ? 'https://www.weedgroupkr.com' : 'http://127.0.0.1:3041'
 const base = host + '/yata'
 
 async function verify(browser) {
@@ -17,6 +17,9 @@ async function verify(browser) {
   await page.route(url => url.origin !== host, route => route.abort())
   page.on('request', request => {
     const url = new URL(request.url())
+    // Cloudflare injects its own site-wide script on the public host.
+    // Its HTTP errors still count in the response check above.
+    if (process.env.YATA_MOUNT_LIVE === '1' && url.pathname.startsWith('/cdn-cgi/challenge-platform/')) return
     if (url.origin === host && !/^\/yata(?:\/|$)/.test(url.pathname)) failures.push(url.pathname)
   })
   const main = page.locator('main')

@@ -29,7 +29,7 @@ test('public assets, home and account links work both mounted and standalone', (
 
 test('public email links keep the existing Supabase return endpoints', () => {
   const original = 'https://yata-mvp-gules.vercel.app'
-  for (const origin of ['https://www.weedkompass.kr', original]) {
+  for (const origin of ['https://www.weedgroupkr.com', 'https://www.weedkompass.kr', original]) {
     const { emailReturn } = paths(origin, '/yata')
     assert.equal(emailReturn('/auth/callback'), original + '/auth/callback')
     assert.equal(emailReturn('/reset-password'), original + '/reset-password')

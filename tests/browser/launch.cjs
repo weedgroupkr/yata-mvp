@@ -33,7 +33,16 @@ const kakaoFixture = `
 window.kakao = { maps: {
   load: callback => callback(),
   LatLng: class { constructor(lat, lng) { this.lat = lat; this.lng = lng } },
-  Map: class { relayout() {} setCenter() {} setLevel() {} },
+  Map: class {
+    constructor(canvas) {
+      // Model the positioned panes that the real SDK draws over the map.
+      canvas.style.position = 'relative'
+      const pane = document.createElement('div')
+      pane.style.cssText = 'position:absolute;inset:0;z-index:10'
+      canvas.append(pane)
+    }
+    relayout() {} setCenter() {} setLevel() {}
+  },
   Marker: class { setMap() {} },
   services: {
     Status: { OK: 'OK' },
@@ -200,6 +209,8 @@ async function screenshot(page, name) {
     await learner.locator('.yataMapCard').filter({ hasText: '테스트 교관' }).waitFor()
     assert.equal(await learner.locator('.yataMapCard').count(), 1, query)
   }
+  // A covered address still passes a text visibility check. Check hit testing too.
+  await learner.locator('.yataMapSelected').click({ trial: true })
   await screenshot(learner, '00-region-search-mobile')
   for (const query of ['서울 노원구', '판교역']) {
     await learner.getByLabel('연수 지역 검색').fill(query)

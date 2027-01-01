@@ -59,7 +59,7 @@ export default function PilotPage() {
           <span>{SUPPORT_EMAIL}</span></div>
         <div className={s.actions}><a href="#consult">상담 내용 정리하기</a>
           <Link href="/partners/demo">차량 배정 체험하기 →</Link></div>
-        <p className={s.printUrl}>제휴 상담　www.weedkompass.kr/yata/partners/pilot</p>
+        <p className={s.printUrl}>제휴 상담　www.weedgroupkr.com/yata/partners/pilot</p>
       </footer>
     </article>
     <PilotReply/>
