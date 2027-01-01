@@ -25,7 +25,7 @@ export function bookingNoticeMailto(email: string | null, booking: {
     booking.status === 'confirmed' ? '예약이 확정되었습니다. 수업 전 만남 장소와 교육 제공 학원, 최종 금액 및 취소 조건을 확인해주세요.' :
     booking.status === 'cancelled' ? '예약이 취소되었습니다. 이미 결제한 금액은 결제한 학원에 환불 절차를 확인해주세요.' :
     '수업이 완료 처리되었습니다. 내 예약에서 수업 기록과 후기 작성 여부를 확인할 수 있습니다.', '',
-    '예약 확인: https://yata-mvp-gules.vercel.app/bookings',
+    '예약 확인: https://www.weedkompass.kr/yata/bookings',
     `문의: ${SUPPORT_EMAIL}`,
   ].join('\n')
   return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`

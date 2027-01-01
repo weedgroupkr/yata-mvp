@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { sitePath } from '@/lib/site-path'
 import { EmptyLessons } from '@/components/empty-lessons'
 import { LocationLink } from '@/components/location-link'
 import { MapPin, Search, SlidersHorizontal } from 'lucide-react'
@@ -35,7 +36,7 @@ function Directory({ draft }: { draft: string }) {
   function reset() {
     if (draft) {
       forgetLocation(draft)
-      window.history.replaceState(null, '', '/instructors')
+      window.history.replaceState(null, '', sitePath('/instructors'))
     }
     setQuery('')
     setSpecialty('전체')

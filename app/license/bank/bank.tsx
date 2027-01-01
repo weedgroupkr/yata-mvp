@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Bookmark, Check, Minus, X } from 'lucide-react'
+import { sitePath } from '@/lib/site-path'
 import { categories, sources, writtenExam } from '@/lib/license'
 import { bankPath, choose, emptyProgress, examPhotos, finish, isAnswered, kind, matches, mockSubject, promptText, replaceMovie, resultsByType, rule, summary, validateBank,
   type Item, type Progress, type Round } from '@/lib/license-bank'
@@ -32,7 +33,7 @@ export function Bank() {
     const abort = new AbortController()
     async function load() {
       try {
-        const response = await fetch(bankPath + 'questions.json', { signal: abort.signal })
+        const response = await fetch(sitePath(bankPath + 'questions.json'), { signal: abort.signal })
         if (!response.ok) throw Error('Bank unavailable')
         const data = validateBank(await response.json())
         if (abort.signal.aborted) return

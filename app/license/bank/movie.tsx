@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { ExternalLink, Play, RotateCcw } from 'lucide-react'
 import { moviePath, type Item } from '@/lib/license-bank'
+import { sitePath } from '@/lib/site-path'
 import { Reference } from '../reference'
 import g from '../license.module.css'
 import s from './bank.module.css'
@@ -21,7 +22,7 @@ export function Movie({ item, graded, exam, canReplace, replace, onComplete }: {
   const video = item.video
   if (!video) return null
   const url = 'https://www.koroad.or.kr/file/FileDown.do?atchFileId=' + video.file + '&fileSn=' + video.part
-  const src = moviePath(item.id)
+  const src = sitePath(moviePath(item.id))
   const failed = state === 'error'
   function play() {
     const el = player.current

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Minus, Plus, X, ZoomIn } from 'lucide-react'
 import { sources } from '@/lib/license'
 import { bankPath, type Figure } from '@/lib/license-bank'
+import { sitePath } from '@/lib/site-path'
 import { Reference } from '../reference'
 import s from './bank.module.css'
 
@@ -12,7 +13,7 @@ export function Picture({ image, alt, remaining, inline }: { image: Figure; alt:
   const [zoom, setZoom] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null)
   const open = zoom > 0
-  const src = bankPath + image.file
+  const src = sitePath(bankPath + image.file)
   useEffect(() => {
     if (!open) return
     const el = dialog.current!

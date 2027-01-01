@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { sitePath } from '@/lib/site-path'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {supabase} from '@/lib/supabase'
@@ -86,7 +87,7 @@ function UpdatesContent({ draft }: { draft: string }) {
         setDistrict(params.area ? name : '')
         if (draft) {
           initialized.current = ''
-          window.history.replaceState(null, '', '/updates' + window.location.hash)
+          window.history.replaceState(null, '', sitePath('/updates') + window.location.hash)
           return // Updating the search params triggers load() with the clean URL.
         }
       }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { categories, sources, writtenExam } from '@/lib/license'
 import { englishBank, links } from '@/lib/english-license'
 import { Intro, NextGuide, Phrase, Source } from '../guide'
@@ -48,7 +49,7 @@ export default function Page() {
           <h2>Other languages</h2>
           <p>Check the official board for the latest editions in other languages. YATA’s interactive question bank and mock exam are in Korean.</p>
           <Source href={sources.translations}>Foreign language editions</Source>
-          <a className={s.next} href="/license/bank" hrefLang="ko">Practice in Korean →</a>
+          <Link className={s.next} href="/license/bank" hrefLang="ko" prefetch={false}>Practice in Korean →</Link>
         </section>
       </aside>
     </div>

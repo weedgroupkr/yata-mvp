@@ -43,7 +43,9 @@ CI는 Node.js 22와 `npm ci`를 사용합니다. Next.js 16과 React 19로 빌�
 
 ## 배포
 
-Vercel에 저장소를 연결하고 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_KAKAO_JS_KEY`를 Preview와 Production 환경 변수로 등록합니다. Supabase Authentication의 Site URL과 Redirect URLs에도 실제 Vercel 도메인을 추가합니다.
+운영 주소는 [www.weedkompass.kr/yata](https://www.weedkompass.kr/yata)입니다. `weedkompass.kr/yata`도 동일한 페이지로 연결됩니다. [경로 설정과 배포 후 확인 방법](docs/MOUNT.md)을 참고하세요.
+
+Vercel에 저장소를 연결하고 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_KAKAO_JS_KEY`를 Preview와 Production 환경 변수로 등록합니다. Supabase의 기존 이메일 인증과 비밀번호 복구 반환 주소를 유지합니다.
 
 운영 전 반드시 사업자 정보가 반영된 이용약관·개인정보처리방침, 교관 검증 기준, 보험 확인 절차, 취소·환불 정책과 PG 결제를 별도로 확정하세요.
 

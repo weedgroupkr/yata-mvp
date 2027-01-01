@@ -5,10 +5,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { AccountProvider, SiteFrame } from '@/components/navigation'
 import { SUPPORT_EMAIL, supportMailto } from '@/lib/support'
+import { sitePath } from '@/lib/site-path'
 
 export const metadata: Metadata = {
   title: '야타 | 내 주변 운전연수 교관 찾기',
-  icons: { icon: { url: '/yata.svg', type: 'image/svg+xml' } },
+  icons: { icon: { url: sitePath('/yata.svg'), type: 'image/svg+xml' } },
   description: '운전면허 보유자를 위한 제휴 학원 도로연수. 지역별 교관과 교육 차량, 요금, 일정을 비교하고 예약을 요청하세요.',
 }
 

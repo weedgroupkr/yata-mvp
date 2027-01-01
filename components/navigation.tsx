@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { authNext } from '@/lib/navigation'
+import { sitePath } from '@/lib/site-path'
 import type { ComponentProps, ReactNode } from 'react'
 import { Bell, BookOpen, CalendarDays, Gauge, GraduationCap, Home, Search, UserRound } from 'lucide-react'
 import { Suspense, createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
@@ -97,8 +98,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         clearLocations()
         // Remount private pages even if the account was changed in another tab.
         reset()
-        if (window.location.pathname !== '/reset-password') {
-          window.location.replace('/')
+        if (window.location.pathname !== sitePath('/reset-password')) {
+          window.location.replace(sitePath('/'))
           return
         }
       }
@@ -150,7 +151,7 @@ export function Header() {
     try {
       const { error } = await supabase.auth.signOut()
       if (error) throw error
-      window.location.href = '/'
+      window.location.href = sitePath('/')
     } catch { setLogoutError('로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해주세요.') }
     finally { setLoggingOut(false) }
   }
@@ -159,7 +160,7 @@ export function Header() {
     <header className="header">
       <div className="container headerInner">
         <Link prefetch={false} className="brand" href="/" aria-label="야타 홈">
-          <Image src="/yata.svg" width={34} height={34} alt="" unoptimized/>야타
+          <Image src={sitePath('/yata.svg')} width={34} height={34} alt="" unoptimized/>야타
         </Link>
 
         <nav className="desktopNav" aria-label="주 메뉴">
